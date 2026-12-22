@@ -67,7 +67,10 @@ window.Net = (() => {
       c.on('open', () => guests.add(g));
       c.on('data', m => {
         g.last = Date.now();
-        if (m && m.t === 'ping') send({ t: 'pong' }); else if (!stopped) link.message(m);
+        if (m && m.t === 'ping') return send({ t: 'pong' });
+        // 房主點到自己發的邀請連結：擋下來，不然會搶走自己的座位
+        if (m && m.t === 'join' && m.token === joinMsg.token) return send({ t: 'self' });
+        if (!stopped) link.message(m);
       });
       c.on('close', () => drop(g));
       c.on('error', () => drop(g));
@@ -144,6 +147,7 @@ window.Net = (() => {
           last = Date.now();
           if (m.t === 'pong') return;
           if (m.t === 'bye') return end('房主關閉了房間');
+          if (m.t === 'self') return end('這支手機就是房主，請回到原本的畫面');
           if (m.t === 'replaced') return end('已在另一個分頁開啟');
           ever = true;
           cb.status(null);
