@@ -19,43 +19,45 @@
     store.set('token', token);
   }
 
-  let ws = null, joined = false, S = null, deadline = 0;
+  const LAN = !!window.BIGTWO.lan;
+  document.querySelectorAll(LAN ? '[data-web]' : '[data-lan]').forEach(e => e.remove());
+
+  let net = null, mode = null, room = null, roomOnline = false, S = null, deadline = 0;
   const selected = new Set();
   let bySuit = store.get('sort') === 'suit';
   let hints = null, hintAt = 0;      // 「提示」連按會換下一種出法
   let lastEv = -1, lastTurnId = -1, lastTick = -1;
 
-  // ===== 連線 =====
-  function connect() {
-    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-    ws.onopen = () => sendMsg({ t: 'join', name: store.get('name') || '', token });
-    ws.onmessage = e => {
-      const m = JSON.parse(e.data);
-      if (m.t === 'error') { toast(m.msg); return; }
-      if (m.t === 'state') onState(m);
-    };
-    ws.onclose = e => {
-      if (e.code === 4001) { toast('已在另一個分頁開啟，這一頁停用。重新整理可以拿回來。', 1e9); return; }
-      toast('連線中斷，正在重新連線…', 1e9);
-      setTimeout(connect, 1200);
-    };
-  }
-  function sendMsg(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+  // ===== 連線：實際怎麼傳在 net.js =====
+  const callbacks = {
+    message(m) {
+      if (!net) return;
+      if (m.t === 'error') toast(m.msg);
+      else if (m.t === 'state') onState(m);
+    },
+    status(text) {   // 斷線提示一直留著，直到連上
+      lostText = text;
+      if (text) toast(text, 1e9); else if ($('toast').dataset.lost) $('toast').hidden = true;
+      $('toast').dataset.lost = text ? '1' : '';
+    },
+    room(r, on) { room = r; roomOnline = on; if (S && S.phase === 'lobby') drawLobby(); },
+    end(why) { backToStart(); toast(why, 5000); },
+  };
+  let lostText = null;
+  function sendMsg(m) { if (net) net.send(m); }
 
   let toastTimer;
   function toast(text, ms = 1800) {
     clearTimeout(toastTimer);
     $('toast').textContent = text;
     $('toast').hidden = false;
-    toastTimer = setTimeout(() => { $('toast').hidden = true; }, Math.min(ms, 2 ** 31 - 1));
+    toastTimer = setTimeout(() => { if (lostText) $('toast').textContent = lostText; else $('toast').hidden = true; }, Math.min(ms, 2 ** 31 - 1));
   }
 
   // ===== 收到新狀態 =====
   function onState(m) {
-    if (!S) $('toast').hidden = true;
+    if (!S) { $('toast').hidden = true; keepAwake(); }
     const fresh = lastEv >= 0 && m.ev.n > lastEv;   // 剛連上時不補播舊的音效
-    const reconnected = $('toast').textContent.startsWith('連線中斷');
-    if (reconnected) { $('toast').textContent = ''; $('toast').hidden = true; }
     S = m;
     lastEv = m.ev.n;
     deadline = performance.now() + m.timeLeft;
@@ -111,6 +113,9 @@
     $('lobbyNote').textContent = (S.isHost ? '空位會由電腦補上，一個人也能開始。' : `等 ${host} 開始。點空位可以換座位。`) +
       (S.waiting.length ? ` 候補：${S.waiting.join('、')}` : '');
     $('startBtn').hidden = $('resetBtn').hidden = !S.isHost;
+    $('inviteBtn').hidden = mode === 'solo';
+    $('roomLine').hidden = !room;
+    if (room) $('roomLine').replaceChildren('房號', el('b', '', room), mode === 'host' && !roomOnline ? '正在連線，要能上網朋友才進得來' : '');
   }
 
   // ===== 牌桌 =====
@@ -298,29 +303,51 @@
 
   // ===== 按鈕 =====
   $('startBtn').onclick = $('nextBtn').onclick = () => sendMsg({ t: 'start' });
-  $('endLobbyBtn').onclick = $('confirmYes').onclick = () => sendMsg({ t: 'lobby' });
+  $('endLobbyBtn').onclick = () => sendMsg({ t: 'lobby' });
   $('resetBtn').onclick = () => sendMsg({ t: 'resetScore' });
-  $('toLobbyBtn').onclick = () => { $('menuDlg').close(); $('confirmDlg').showModal(); };
+  function confirmThen(text, yes, act) {
+    $('confirmText').textContent = text;
+    $('confirmYes').textContent = yes;
+    $('confirmYes').onclick = () => { $('confirmDlg').close(); act(); };
+    $('confirmDlg').showModal();
+  }
+  $('toLobbyBtn').onclick = () => {
+    $('menuDlg').close();
+    confirmThen('這一局會中止，不計分，所有人回到大廳。', '回大廳', () => sendMsg({ t: 'lobby' }));
+  };
   const muteLabel = () => { $('muteBtn').textContent = Sfx.muted ? '開啟音效' : '關閉音效'; };
-  $('menuBtn').onclick = () => { muteLabel(); $('menuDlg').showModal(); };
+  $('menuBtn').onclick = () => {
+    muteLabel();
+    const b = document.querySelector('#menuDlg .leaveBtn');
+    if (b) b.textContent = { solo: '離開（下次可以接著打）', host: '關閉房間', guest: '離開房間' }[mode];
+    $('menuDlg').showModal();
+  };
   $('muteBtn').onclick = () => { Sfx.toggle(); muteLabel(); };
   document.querySelectorAll('.rulesBtn').forEach(b => { b.onclick = () => $('rulesDlg').showModal(); });
   document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 
   const canFull = !!document.documentElement.requestFullscreen;
+  const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
   async function goFull() {
     try {
       await document.documentElement.requestFullscreen();
       await screen.orientation.lock('landscape');
     } catch { /* 有些手機不允許，就照原本的畫面玩 */ }
   }
-  $('fullBtn').hidden = !canFull;
+  $('fullBtn').hidden = !canFull || installed;
   $('fullBtn').onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen(); else goFull();
     $('menuDlg').close();
   };
 
-  // ===== 邀請 QR code =====
+  // 打牌時螢幕不要自動關掉（房主的螢幕關掉，牌局就會停）
+  let wake = null;
+  async function keepAwake() {
+    try { if (net && navigator.wakeLock && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch {}
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+
+  // ===== 邀請 =====
   const isLocal = h => ['localhost', '127.0.0.1', '[::1]'].includes(h);
   async function guessAddr() {
     if (!isLocal(location.hostname)) return location.host;
@@ -331,10 +358,12 @@
     } catch {}
     return '192.168.43.1:' + port;   // 安卓熱點常見地址
   }
+  const inviteUrl = () => (LAN
+    ? `http://${$('qrAddr').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/`
+    : `${location.origin}${location.pathname}?room=${room}`);
   function drawQR() {
-    const addr = $('qrAddr').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     const qr = qrcode(0, 'M');
-    qr.addData(`http://${addr}/`);
+    qr.addData(inviteUrl());
     qr.make();
     const n = qr.getModuleCount(), cell = 8, cv = $('qrCanvas'), g = cv.getContext('2d');
     cv.width = cv.height = (n + 4) * cell;
@@ -344,25 +373,115 @@
     for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect((k + 2) * cell, (r + 2) * cell, cell, cell);
   }
   $('inviteBtn').onclick = async () => {
-    if (!$('qrAddr').value) $('qrAddr').value = await guessAddr();
+    if (LAN) { if (!$('qrAddr').value) $('qrAddr').value = await guessAddr(); } else $('qrRoom').textContent = room;
     drawQR();
     $('qrDlg').showModal();
   };
-  $('qrAddr').oninput = drawQR;
-
-  // ===== 進場：輸入過名字的人直接回到牌桌 =====
-  function enter() { if (!joined) { joined = true; connect(); } }
-  $('nameInput').value = store.get('name') || '';
-  $('joinForm').onsubmit = e => {
-    e.preventDefault();
-    const name = $('nameInput').value.trim();
-    if (!name) { toast('請先輸入名字'); $('nameInput').focus(); return; }
-    store.set('name', name);
-    sessionStorage.setItem('bigtwo.in', '1');
-    if (canFull && matchMedia('(pointer: coarse)').matches) goFull();
-    enter();
+  if (LAN) $('qrAddr').oninput = drawQR;
+  else $('shareBtn').onclick = async () => {
+    const url = inviteUrl();
+    try {
+      if (navigator.share) await navigator.share({ title: '大老二', text: `來打大老二，房號 ${room}`, url });
+      else { await navigator.clipboard.writeText(url); $('shareBtn').textContent = '已複製連結'; }
+    } catch { /* 使用者取消分享 */ }
   };
-  $('iosHint').hidden = !/iPhone|iPad/.test(navigator.userAgent) || navigator.standalone === true;
-  // 同一個分頁重新整理時不用再按一次「進入大廳」
-  if (sessionStorage.getItem('bigtwo.in') && store.get('name')) enter();
+
+  // ===== 進場與離開 =====
+  const session = {
+    get() { try { return JSON.parse(sessionStorage.getItem('bigtwo.in')); } catch { return null; } },
+    set(v) { try { if (v) sessionStorage.setItem('bigtwo.in', JSON.stringify(v)); else sessionStorage.removeItem('bigtwo.in'); } catch {} },
+  };
+  const joinMsg = () => ({ t: 'join', name: store.get('name') || '', token });
+
+  function enter(how, arg) {
+    if (net) return;
+    mode = how;
+    if (how === 'lan') net = window.Net.lan(joinMsg(), callbacks);
+    if (how === 'solo' || how === 'host') net = window.Net.host(joinMsg(), callbacks, { online: how === 'host', saved: arg });
+    if (how === 'guest') {
+      room = arg;
+      store.set('room', arg);
+      toast(`正在連到房間 ${arg}…`, 1e9);
+      net = window.Net.guest(joinMsg(), callbacks, arg);
+    }
+    session.set({ mode: how, room: how === 'guest' ? arg : null });
+  }
+
+  function backToStart() {
+    const n = net;
+    net = mode = room = S = null;
+    if (n) n.leave();
+    lostText = null;
+    lastEv = lastTurnId = -1;
+    selected.clear();
+    session.set(null);
+    if (wake) { wake.release().catch(() => {}); wake = null; }
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    $('toast').hidden = true;
+    $('lobby').hidden = $('game').hidden = true;
+    $('join').hidden = false;
+    showStart();
+  }
+
+  function takeName() {
+    const name = $('nameInput').value.trim();
+    if (!name) { toast('請先輸入名字'); $('nameInput').focus(); return false; }
+    store.set('name', name);
+    if (canFull && !installed && matchMedia('(pointer: coarse)').matches) goFull();
+    return true;
+  }
+
+  function showStart() {
+    if (LAN) return;
+    const save = window.Net.savedGame();
+    $('resumeBtn').hidden = !save || !!invited;
+    if (save) $('resumeBtn').textContent = save.room ? `回到房間 ${save.room}` : '接著上次的牌局';
+    $('mainBtns').hidden = !!invited;
+    $('guestBtn').classList.toggle('primary', !!invited);
+  }
+
+  let invited = null;
+  $('nameInput').value = store.get('name') || '';
+  $('iosHint').hidden = !/iPhone|iPad/.test(navigator.userAgent) || installed;
+
+  if (LAN) {
+    $('joinForm').onsubmit = e => { e.preventDefault(); if (takeName()) enter('lan'); };
+    if (session.get() && store.get('name')) enter('lan');
+  } else {
+    const q = new URLSearchParams(location.search).get('room');
+    if (/^\d{5}$/.test(q || '')) {
+      invited = q;
+      history.replaceState(null, '', location.pathname);
+    }
+    $('roomInput').value = invited || store.get('room') || '';
+    $('joinForm').onsubmit = e => {
+      e.preventDefault();
+      const r = $('roomInput').value.trim();
+      if (!/^\d{5}$/.test(r)) { toast('請輸入 5 位數房號'); $('roomInput').focus(); return; }
+      if (takeName()) { invited = null; enter('guest', r); }
+    };
+    $('soloBtn').onclick = () => { if (takeName()) { enter('solo'); sendMsg({ t: 'start' }); } };
+    $('hostBtn').onclick = () => { if (takeName()) enter('host'); };
+    const resume = () => { const s = window.Net.savedGame(); if (s) enter(s.room ? 'host' : 'solo', s); };
+    $('resumeBtn').onclick = () => { if (takeName()) resume(); };
+    document.querySelectorAll('.leaveBtn').forEach(b => {
+      b.onclick = () => {
+        if ($('menuDlg').open) $('menuDlg').close();
+        if (mode === 'solo') backToStart();
+        else if (mode === 'host') confirmThen('房間會關閉，所有人都會離開，分數不保留。', '關閉房間', backToStart);
+        else confirmThen('離開後由電腦代打。用同一個房號可以再回來。', '離開房間', backToStart);
+      };
+    });
+    showStart();
+    // 同一個分頁重新整理：直接回到剛才的牌局
+    const was = session.get();
+    if (was && !invited && store.get('name')) { if (was.mode === 'guest') enter('guest', was.room); else resume(); }
+
+    // 安裝成 App
+    let prompt = null;
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('installBtn').hidden = false; });
+    addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
+    $('installBtn').onclick = async () => { $('installBtn').hidden = true; if (prompt) { prompt.prompt(); prompt = null; } };
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 })();

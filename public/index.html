@@ -18,24 +18,36 @@
 
 <main id="join" class="screen">
   <h1>大老二</h1>
-  <form id="joinForm">
+  <form id="joinForm" autocomplete="off">
     <label for="nameInput">你的名字</label>
-    <input id="nameInput" maxlength="8" autocomplete="off" placeholder="最多 8 個字">
-    <button class="primary">進入大廳</button>
+    <input id="nameInput" maxlength="8" placeholder="最多 8 個字">
+    <button id="lanBtn" class="primary" type="submit" data-lan>進入大廳</button>
+    <div class="pair" id="mainBtns" data-web>
+      <button id="soloBtn" type="button">和電腦打</button>
+      <button id="hostBtn" type="button" class="primary">開房間</button>
+    </div>
+    <div class="pair" data-web>
+      <input id="roomInput" inputmode="numeric" maxlength="5" placeholder="朋友的房號" aria-label="朋友的房號">
+      <button id="guestBtn" type="submit">加入</button>
+    </div>
+    <button id="resumeBtn" type="button" hidden></button>
   </form>
-  <p class="note">大家連同一個熱點或 Wi-Fi，開同一個網址就能一起打。</p>
+  <p class="note" data-lan>大家連同一個熱點或 Wi-Fi，開同一個網址就能一起打。</p>
+  <button id="installBtn" hidden>安裝成 App</button>
   <p class="note" id="iosHint" hidden>iPhone 要全螢幕：點「分享」→「加入主畫面」，再從主畫面打開。</p>
 </main>
 
 <main id="lobby" class="screen" hidden>
   <h1>大老二</h1>
   <div id="lobbySeats"></div>
+  <p id="roomLine" hidden></p>
   <p class="note" id="lobbyNote"></p>
   <div class="row">
     <button id="startBtn" class="primary">開始</button>
     <button id="inviteBtn">邀請朋友</button>
     <button id="resetBtn">分數歸零</button>
     <button class="rulesBtn">規則</button>
+    <button class="leaveBtn" data-web>離開</button>
   </div>
 </main>
 
@@ -63,13 +75,14 @@
     <button id="muteBtn"></button>
     <button id="fullBtn">全螢幕</button>
     <button id="toLobbyBtn">結束這局，回大廳</button>
+    <button class="leaveBtn" data-web></button>
     <button data-close>繼續打牌</button>
   </div>
 </dialog>
 
 <dialog id="confirmDlg">
-  <p>這一局會中止，不計分，所有人回到大廳。</p>
-  <div class="row"><button id="confirmYes" class="primary">回大廳</button><button data-close>取消</button></div>
+  <p id="confirmText" tabindex="-1" autofocus></p>
+  <div class="row"><button id="confirmYes" class="primary"></button><button data-close>取消</button></div>
 </dialog>
 
 <dialog id="endDlg">
@@ -82,9 +95,12 @@
   <canvas id="qrCanvas"></canvas>
   <div class="qrSide">
   <h2 tabindex="-1" autofocus>掃碼加入</h2>
-  <p>朋友先連上熱點，再用相機掃這個碼。</p>
-  <label for="qrAddr">打不開時，把這裡改成熱點手機的 IP（設定 &gt; 熱點）</label>
-  <input id="qrAddr" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p data-lan>朋友先連上熱點，再用相機掃這個碼。</p>
+  <p data-web>用相機掃這個碼，或在 App 裡輸入房號</p>
+  <p id="qrRoom" data-web></p>
+  <button id="shareBtn" data-web>傳連結給朋友</button>
+  <label for="qrAddr" data-lan>打不開時，把這裡改成熱點手機的 IP（設定 &gt; 熱點）</label>
+  <input id="qrAddr" data-lan autocomplete="off" autocapitalize="off" spellcheck="false">
   <button data-close>關閉</button>
   </div>
 </dialog>
@@ -117,7 +133,11 @@
 
 <div id="toast" role="status" hidden></div>
 
+<script src="config.js"></script>
 <script src="rules.js"></script>
+<script src="engine.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="net.js"></script>
 <script src="qrcode.js"></script>
 <script src="sfx.js"></script>
 <script src="game.js"></script>
