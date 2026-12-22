@@ -1,0 +1,154 @@
+/* 藍染桌布、米白紙牌、朱紅與芥黃 */
+:root {
+  --cloth: #1e3557; --cloth-deep: #16263f; --line: #3b5784;
+  --paper: #fbf6e9; --ink: #1b1d24; --red: #c42b1c;
+  --gold: #f0b840; --text: #eef2f8; --muted: #afbfd6;
+  --ch: clamp(84px, 31dvh, 150px); --cw: calc(var(--ch) * .7);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  color: var(--text); font: 16px/1.5 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif;
+  background: var(--cloth-deep) repeating-linear-gradient(45deg, #ffffff06 0 2px, transparent 2px 9px);
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+h1, h2 { font-family: "Songti TC", "Noto Serif TC", "Noto Serif CJK TC", "PMingLiU", serif; font-weight: 900; margin: 0; line-height: 1.2; }
+h1 { font-size: 44px; letter-spacing: .12em; margin-right: -.12em; }
+h2 { font-size: 24px; }
+h3 { font-size: 16px; margin: 14px 0 2px; color: #8a5a00; }
+p { margin: 0; }
+button, input { font: inherit; border-radius: 10px; }
+button {
+  min-height: 44px; padding: 0 18px; border: 1px solid var(--line); background: #2a4570; color: var(--text); font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+button:active { transform: translateY(1px); }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: var(--gold); border-color: var(--gold); color: #2a1c00; }
+h2:focus { outline: none; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); user-select: text; -webkit-user-select: text; }
+.note { color: var(--muted); font-size: 14px; text-align: center; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+.col { display: grid; gap: 10px; min-width: 220px; }
+
+.screen {
+  height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+#joinForm { display: grid; gap: 8px; width: min(300px, 100%); }
+#joinForm button { height: 48px; margin-top: 4px; }
+
+#lobbySeats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: min(640px, 100%); }
+.lseat { height: 84px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--cloth); }
+.lseat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.lseat small { color: var(--muted); font-weight: 400; }
+.lseat.mine { border: 2px solid var(--gold); }
+.lseat.empty { border-style: dashed; background: none; }
+
+/* ===== 牌桌 ===== */
+#game {
+  height: 100dvh; display: grid; gap: 4px 10px;
+  grid-template: "left top right" auto "left center right" minmax(0, 1fr) "bar bar bar" auto "hand hand hand" auto / minmax(92px, 150px) minmax(0, 1fr) minmax(92px, 150px);
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+.opp, .me { position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 10px; border: 2px solid transparent; background: var(--cloth); overflow: hidden; min-width: 0; }
+.top { grid-area: top; justify-self: center; min-width: 190px; }
+.left { grid-area: left; } .right { grid-area: right; }
+.left, .right { align-self: end; margin-bottom: 4px; flex-direction: column; gap: 2px; padding: 8px 6px 10px; }
+.who { min-width: 0; line-height: 1.25; }
+.left .who, .right .who { text-align: center; max-width: 100%; }
+.who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.who small { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.count { flex: none; min-width: 34px; height: 40px; padding: 0 4px; display: grid; place-items: center; border-radius: 5px; background: var(--paper); color: var(--ink); font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
+.count.low { background: var(--red); color: #fff; }
+.turn { border-color: var(--gold); }
+.passed { opacity: .55; }
+.clock { flex: none; color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: center; }
+.left .clock, .right .clock { position: absolute; top: 4px; right: 8px; }
+.fuse { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--gold); transform-origin: left; }
+.fuse.late { background: #ff6a55; }
+
+#center { grid-area: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+#played { display: flex; justify-content: center; gap: 4px; min-height: calc(var(--ch) * .72); --s: .72; }
+#played.over { opacity: .4; }
+#msg { font-size: 15px; text-align: center; min-height: 1.5em; }
+#msg.mine { color: var(--gold); font-weight: 700; }
+
+#bar { grid-area: bar; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.me { height: 44px; flex: 0 1 auto; padding: 0 10px 3px; }
+.me .who { line-height: 1.12; }
+#actions { display: flex; gap: 8px; }
+#playBtn { min-width: 92px; }
+
+/* 手牌：張數多時自動重疊，最後一張永遠完整 */
+#hand { grid-area: hand; display: flex; justify-content: center; height: calc(var(--ch) + 16px); padding-top: 16px; touch-action: none; }
+.slot { flex: 0 1 calc(var(--cw) + 5px); min-width: 0; }
+.slot:last-child { flex-shrink: 0; flex-basis: var(--cw); }
+.card {
+  --h: calc(var(--ch) * var(--s, 1)); position: relative; flex: none; display: block; width: calc(var(--h) * .7); height: var(--h); min-height: 0; padding: 0;
+  border: 1px solid #b9ae95; border-radius: calc(var(--h) * .07); background: var(--paper); color: var(--ink); box-shadow: -2px 0 4px #0004; text-align: left;
+}
+.card.red { color: var(--red); }
+.card:active { transform: none; }
+.card .r { position: absolute; left: 7%; top: 3%; font-size: calc(var(--h) * .25); line-height: 1.05; font-weight: 800; letter-spacing: -.06em; }
+.card .s { position: absolute; left: 7%; top: 29%; font-size: calc(var(--h) * .21); line-height: 1; }
+.card .big { position: absolute; right: 8%; bottom: 3%; font-size: calc(var(--h) * .42); line-height: 1; }
+.slot .card { transition: transform .12s; }
+.slot .card[aria-pressed=true] { transform: translateY(-15px); border: 2px solid var(--gold); background: #fff3cf; }
+#menuBtn { position: fixed; top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); padding: 0; width: 44px; font-size: 20px; }
+
+@keyframes toss { from { transform: translate(var(--fx, 0), var(--fy, 60px)) scale(.8); opacity: 0; } }
+#played.toss .card { animation: toss .22s ease-out backwards; }
+@keyframes deal { from { transform: translateY(-120px); opacity: 0; } }
+#hand.deal .slot { animation: deal .25s ease-out backwards; animation-delay: calc(var(--i) * 35ms); }
+
+/* ===== 視窗 ===== */
+dialog { border: 0; border-radius: 16px; padding: 18px 20px; width: max-content; max-width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); overflow-y: auto; background: var(--paper); color: var(--ink); overscroll-behavior: contain; }
+dialog::backdrop { background: #0a1220b8; }
+dialog[open] { display: grid; gap: 10px; }
+dialog button:not(.primary, .card) { background: #e9e0ca; color: var(--ink); border-color: #cfc3a4; }
+dialog .note { color: #6a6250; }
+dialog i { font-style: normal; color: var(--red); }
+dialog ul { margin: 0; padding-left: 20px; }
+#rulesDlg { gap: 4px; } #rulesDlg button { margin-top: 12px; }
+#qrDlg { justify-items: center; text-align: center; font-size: 14px; }
+.qrSide { display: grid; gap: 10px; }
+@media (orientation: landscape) { #qrDlg[open] { grid-template-columns: auto minmax(0, 280px); gap: 20px; align-items: center; } }
+#qrCanvas { width: min(220px, 50dvh); height: min(220px, 50dvh); image-rendering: pixelated; }
+#qrAddr { border-color: #cfc3a4; background: #fff; text-align: center; width: 100%; }
+#endDlg { width: min(620px, calc(100vw - 24px)); }
+#endTitle { text-align: center; }
+.erow { display: grid; grid-template-columns: minmax(0, 7em) 1fr 3.4em 4.6em; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid #ded3b8; min-height: 40px; }
+.erow b { overflow-wrap: anywhere; line-height: 1.25; }
+.erow .left-cards { font-size: 14px; line-height: 1.35; }
+.erow .left-cards span { display: inline-block; margin-right: 6px; }
+.erow .delta { font-weight: 800; font-size: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.erow .total { text-align: right; font-size: 14px; color: #6a6250; font-variant-numeric: tabular-nums; }
+.erow.win { background: #fbe7b0; margin: 0 -8px; padding: 4px 8px; border-radius: 8px; }
+
+#toast { position: fixed; z-index: 9; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); background: #0c1626ee; border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; font-weight: 700; text-align: center; max-width: 90vw; pointer-events: none; }
+
+/* 直拿手機也能玩 */
+@media (orientation: portrait) {
+  :root { --cw: clamp(58px, 18vw, 96px); --ch: calc(var(--cw) / .7); }
+  #lobbySeats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game { grid-template: "top top" auto "left right" auto "center center" minmax(0, 1fr) "bar bar" auto "hand hand" auto / 1fr 1fr; gap: 10px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .left { justify-self: start; } .right { justify-self: end; } .left, .right { width: 46%; min-width: 130px; }
+  #bar { flex-direction: column; align-items: stretch; } .me { align-self: center; }
+  #actions button { flex: 1; padding: 0 6px; }
+  .erow { grid-template-columns: minmax(0, 5em) 1fr 2.6em; } .erow .total { grid-column: 2 / 4; margin-top: -8px; }
+}
+@media (orientation: portrait) { .left, .right { margin: 0; align-self: start; } }
+/* 橫拿時瀏覽器網址列會吃掉高度，改用更緊湊的排法 */
+@media (orientation: landscape) and (max-height: 370px) {
+  #game { row-gap: 3px; }
+  .top { padding: 0 10px 3px; } .top .who { line-height: 1.12; } .count { height: 34px; }
+  .left, .right { flex-direction: row; padding: 5px 6px 7px; gap: 6px; }
+  .left .who, .right .who { text-align: left; }
+  .left .clock, .right .clock { position: static; margin-left: auto; font-size: 14px; }
+  .left .who small, .right .who small { font-size: 12px; }
+  #center { gap: 1px; } #msg { font-size: 14px; line-height: 1.3; min-height: 1.3em; }
+  #played { min-height: calc(var(--ch) * .6); --s: .6; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

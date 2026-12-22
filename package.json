@@ -1,0 +1,13 @@
+{
+  "name": "bigtwo",
+  "version": "1.0.0",
+  "description": "四人大老二（手機熱點即可連線）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16263f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="大老二">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>大老二</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="join" class="screen">
+  <h1>大老二</h1>
+  <form id="joinForm">
+    <label for="nameInput">你的名字</label>
+    <input id="nameInput" maxlength="8" autocomplete="off" placeholder="最多 8 個字">
+    <button class="primary">進入大廳</button>
+  </form>
+  <p class="note">大家連同一個熱點或 Wi-Fi，開同一個網址就能一起打。</p>
+  <p class="note" id="iosHint" hidden>iPhone 要全螢幕：點「分享」→「加入主畫面」，再從主畫面打開。</p>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <h1>大老二</h1>
+  <div id="lobbySeats"></div>
+  <p class="note" id="lobbyNote"></p>
+  <div class="row">
+    <button id="startBtn" class="primary">開始</button>
+    <button id="inviteBtn">邀請朋友</button>
+    <button id="resetBtn">分數歸零</button>
+    <button class="rulesBtn">規則</button>
+  </div>
+</main>
+
+<main id="game" hidden>
+  <section class="opp top" data-pos="2"></section>
+  <section class="opp left" data-pos="3"></section>
+  <section class="opp right" data-pos="1"></section>
+  <div id="center" aria-live="polite"><div id="played"></div><p id="msg"></p></div>
+  <div id="bar">
+    <section class="me" data-pos="0"></section>
+    <div id="actions">
+      <button id="sortBtn">理牌</button>
+      <button id="hintBtn">提示</button>
+      <button id="passBtn">Pass</button>
+      <button id="playBtn" class="primary">出牌</button>
+    </div>
+  </div>
+  <div id="hand" role="group" aria-label="你的手牌"></div>
+  <button id="menuBtn" aria-label="選單">☰</button>
+</main>
+
+<dialog id="menuDlg">
+  <div class="col">
+    <button class="rulesBtn">規則</button>
+    <button id="muteBtn"></button>
+    <button id="fullBtn">全螢幕</button>
+    <button id="toLobbyBtn">結束這局，回大廳</button>
+    <button data-close>繼續打牌</button>
+  </div>
+</dialog>
+
+<dialog id="confirmDlg">
+  <p>這一局會中止，不計分，所有人回到大廳。</p>
+  <div class="row"><button id="confirmYes" class="primary">回大廳</button><button data-close>取消</button></div>
+</dialog>
+
+<dialog id="endDlg">
+  <h2 id="endTitle" tabindex="-1" autofocus></h2>
+  <div id="endRows"></div>
+  <div class="row"><button id="nextBtn" class="primary">下一局</button><button id="endLobbyBtn">回大廳</button><span id="endWait" class="note">等房主開始下一局</span></div>
+</dialog>
+
+<dialog id="qrDlg">
+  <canvas id="qrCanvas"></canvas>
+  <div class="qrSide">
+  <h2 tabindex="-1" autofocus>掃碼加入</h2>
+  <p>朋友先連上熱點，再用相機掃這個碼。</p>
+  <label for="qrAddr">打不開時，把這裡改成熱點手機的 IP（設定 &gt; 熱點）</label>
+  <input id="qrAddr" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button data-close>關閉</button>
+  </div>
+</dialog>
+
+<dialog id="rulesDlg">
+  <h2 tabindex="-1" autofocus>規則</h2>
+  <h3>大小</h3>
+  <p>點數由大到小：2 A K Q J 10 9 8 7 6 5 4 3。點數相同比花色：♠ &gt; <i>♥</i> &gt; <i>♦</i> &gt; ♣。</p>
+  <h3>可以出的牌</h3>
+  <ul>
+    <li><b>單張</b>、<b>對子</b></li>
+    <li><b>順子</b>：連續五張。23456 最大，A2345 最小；JQKA2 不算順子</li>
+    <li><b>葫蘆</b>：三張加一對，比三張的點數</li>
+    <li><b>鐵支</b>：四張加任意一張，可以壓任何牌型</li>
+    <li><b>同花順</b>：可以壓任何牌型，也壓鐵支</li>
+  </ul>
+  <p>三條和單純的同花不能出。除了鐵支和同花順，只能用同一種牌型互壓。</p>
+  <h3>流程</h3>
+  <ul>
+    <li>有梅花 3 的人先出，第一手要包含梅花 3</li>
+    <li>輪到你時出更大的牌，或按 Pass。Pass 後要等下一輪才能再出</li>
+    <li>三家都 Pass 後，最後出牌的人重新先出，牌型不限</li>
+    <li>每手 30 秒，逾時自動 Pass；輪到你先出時，自動出最小的單張</li>
+    <li>斷線時由電腦暫代，重新連線就拿回原本的牌</li>
+  </ul>
+  <h3>計分</h3>
+  <p>有人出完牌就結束。其他人每剩 1 張扣 1 分，剩 10 張以上加倍，13 張全剩是三倍。扣掉的分都給贏家。</p>
+  <button data-close>關閉</button>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+
+<script src="rules.js"></script>
+<script src="qrcode.js"></script>
+<script src="sfx.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
