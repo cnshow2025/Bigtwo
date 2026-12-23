@@ -27,6 +27,10 @@
   let kind = 'bigtwo';               // 首頁選的遊戲；進房間後以房主的為準
   const selected = new Set();
   let bySuit = store.get('sort') === 'suit';
+  // 大老二：自己拖動排好的順序；null 是自動排。存起來，重新整理或斷線回來還在
+  let order = null;
+  try { order = JSON.parse(store.get('order')); } catch {}
+  function setOrder(v) { order = v; store.set('order', JSON.stringify(v)); }
   let hints = null, hintAt = 0;      // 「提示」連按會換下一種出法
   let lastEv = -1, lastTurnId = -1, lastTick = -1;
 
@@ -77,7 +81,11 @@
       for (const d of ['menuDlg', 'confirmDlg']) if ($(d).open) $(d).close();
       drawLobby();
     } else {
-      if (fresh && m.ev.kind === 'deal') selected.clear();
+      if (fresh && m.ev.kind === 'deal') {
+        selected.clear();
+        setOrder(null);
+        if (m.kind === 'bigtwo' && !store.get('dragTip')) { store.set('dragTip', '1'); setTimeout(() => toast('按住牌左右拖動，可以自己排順序', 3500), 700); }
+      }
       drawGame(fresh);
     }
     if (fresh) react(m.ev);
@@ -337,11 +345,15 @@
   }
 
   function drawHand() {
+    if (drag && drag.on) return;   // 正在拖牌，放開後再重畫
+    $('hand').classList.remove('deal');   // 發牌動畫只在剛發牌時播
     const val = kind === 'bigtwo' ? c => c : kind === 'hearts' ? c => H.val(c) * 4 + R.suit(c) : c => P.val(c) * 4 + R.suit(c);   // 傷心小棧 A 最大，其他遊戲 A 最小
     const can = !myTurn() || kind === 'bigtwo' ? null : kind === 'sevens' || kind === 'nines' || kind === 'hearts' ? playable() : S.hand.filter(c => P.takes(c, S.g.table).length);
-    const cards = S.hand.slice().sort((a, b) => (bySuit ? R.suit(a) - R.suit(b) || val(a) - val(b) : val(a) - val(b)));
+    const auto = S.hand.slice().sort((a, b) => (bySuit ? R.suit(a) - R.suit(b) || val(a) - val(b) : val(a) - val(b)));
+    const manual = kind === 'bigtwo' && Array.isArray(order) && S.hand.every(c => order.includes(c));
+    const cards = manual ? order.filter(c => S.hand.includes(c)) : auto;
     $('hand').replaceChildren(...cards.map((c, i) => {
-      const slot = el('div', 'slot'), b = cardEl(c, 'button');
+      const slot = el('div', 'slot' + (i === cards.length - 1 ? ' end' : '')), b = cardEl(c, 'button');
       slot.style.setProperty('--i', i);
       b.dataset.c = c;
       b.setAttribute('aria-pressed', selected.has(c));
@@ -455,33 +467,64 @@
     drawActions();
   }
 
-  // ===== 選牌：點一下選一張，按住滑過可以連選（大老二） =====
-  let paint = null, painted = null;
-  function mark(btn) {
-    const c = Number(btn.dataset.c);
-    if (paint) selected.add(c); else selected.delete(c);
-    btn.setAttribute('aria-pressed', paint);
+  // ===== 選牌：點一下選一張。大老二可以按住拖動，自己排順序 =====
+  function toggle(btn) {
+    const c = Number(btn.dataset.c), on = !selected.has(c);
+    if (on) selected.add(c); else selected.delete(c);
+    btn.setAttribute('aria-pressed', on);
     drawActions();
   }
-  const cardAt = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest('#hand .card'); };
+  let drag = null;   // { btn, id, x0, on, ... }
   $('hand').addEventListener('pointerdown', e => {
     const b = e.target.closest('.card');
-    if (!b) return;
+    if (!b || drag) return;
     if (kind !== 'bigtwo') return choose(Number(b.dataset.c));
-    paint = !selected.has(Number(b.dataset.c));
-    painted = new Set([b.dataset.c]);
-    mark(b);
+    drag = { btn: b, id: e.pointerId, x0: e.clientX, on: false };
   });
+  // 開始拖：拖的牌如果已經選取，就把選取的牌整組一起移
+  function dragStart() {
+    const slots = [...$('hand').children], me = drag.btn.parentElement;
+    const mine = drag.btn.getAttribute('aria-pressed') === 'true' ? slots.filter(x => x.firstChild.getAttribute('aria-pressed') === 'true') : [me];
+    const left = slots[0].getBoundingClientRect().left, n = slots.length;
+    Object.assign(drag, {
+      on: true, slots, mine, rest: slots.filter(x => !mine.includes(x)), left, at: mine.indexOf(me),
+      pitch: n > 1 ? (slots[n - 1].getBoundingClientRect().left - left) / (n - 1) : 1,
+      grab: drag.x0 - me.getBoundingClientRect().left,
+    });
+    mine.forEach(x => x.classList.add('drag'));
+  }
+  function dragMove(x) {
+    const { slots, mine, rest, left, pitch, at, grab } = drag;
+    const to = Math.max(0, Math.min(rest.length, Math.round((x - grab - left) / pitch) - at));
+    if (to !== drag.to) {
+      drag.to = to;
+      const was = rest.map(e => e.getBoundingClientRect().left);
+      const list = [...rest.slice(0, to), ...mine, ...rest.slice(to)];
+      list.forEach((e, i) => { e.style.order = i; e.classList.toggle('end', i === list.length - 1); });
+      drag.list = list;
+      // 讓開的牌滑過去，不要用跳的
+      rest.forEach((e, i) => { const d = was[i] - e.getBoundingClientRect().left; if (Math.abs(d) > 1) e.animate([{ transform: `translateX(${d}px)` }, { transform: 'none' }], 120); });
+    }
+    const base = left + (to + at) * pitch;
+    mine.forEach(e => e.style.setProperty('--dx', `${x - grab - base}px`));
+  }
   addEventListener('pointermove', e => {
-    if (!painted) return;
-    const b = cardAt(e.clientX, e.clientY);
-    if (b && !painted.has(b.dataset.c)) { painted.add(b.dataset.c); mark(b); }
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) { if (Math.abs(e.clientX - drag.x0) < 8 || $('hand').children.length < 2) return; dragStart(); }
+    dragMove(e.clientX);
   });
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { painted = null; });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.on) { if (t === 'pointerup' && d.btn.isConnected) toggle(d.btn); return; }
+    if (t === 'pointerup' && d.list) setOrder(d.list.map(x => Number(x.firstChild.dataset.c)));
+    if (S && S.phase !== 'lobby') drawHand();   // 拖的時候手牌可能有變，照最新的重畫
+  });
   $('hand').addEventListener('click', e => {   // 鍵盤操作
     const b = e.target.closest('.card');
     if (b && e.detail === 0 && kind !== 'bigtwo') choose(Number(b.dataset.c));
-    else if (b && e.detail === 0) { paint = !selected.has(Number(b.dataset.c)); mark(b); }
+    else if (b && e.detail === 0) toggle(b);
   });
 
   function getHints() {
@@ -514,7 +557,7 @@
     drawHand();
     drawActions();
   };
-  $('sortBtn').onclick = () => { bySuit = !bySuit; store.set('sort', bySuit ? 'suit' : 'rank'); drawHand(); };
+  $('sortBtn').onclick = () => { bySuit = !bySuit; setOrder(null); store.set('sort', bySuit ? 'suit' : 'rank'); drawHand(); };
   function playCard(opt) {
     if (picking()) { sendMsg({ t: 'pick', cards: [...selected], turnId: S.turnId }); selected.clear(); return; }
     $('playBtn').disabled = true;

@@ -106,7 +106,7 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 /* 手牌：張數多時自動重疊，最後一張永遠完整 */
 #hand { grid-area: hand; display: flex; justify-content: center; height: calc(var(--ch) + 16px); padding-top: 16px; touch-action: none; }
 .slot { flex: 0 1 calc(var(--cw) + 5px); min-width: 0; }
-.slot:last-child { flex-shrink: 0; flex-basis: var(--cw); }
+.slot.end { flex-shrink: 0; flex-basis: var(--cw); }
 .card {
   --h: calc(var(--ch) * var(--s, 1)); position: relative; flex: none; display: block; width: calc(var(--h) * .7); height: var(--h); min-height: 0; padding: 0;
   border: 1px solid #b9ae95; border-radius: calc(var(--h) * .07); background: var(--paper); color: var(--ink); box-shadow: -2px 0 4px #0004; text-align: left;
@@ -117,6 +117,7 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 .card .s { position: absolute; left: 7%; top: 29%; font-size: calc(var(--h) * .21); line-height: 1; }
 .card .big { position: absolute; right: 8%; bottom: 3%; font-size: calc(var(--h) * .42); line-height: 1; }
 .slot .card { transition: transform .12s; }
+.slot.drag { z-index: 2; position: relative; } .slot.drag .card, .slot.drag .card[aria-pressed=true] { transform: translate(var(--dx, 0), -16px); transition: none; box-shadow: 0 6px 14px #000a; }
 .slot .card[aria-pressed=true] { transform: translateY(-15px); border: 2px solid var(--gold); background: #fff3cf; }
 #menuBtn { position: fixed; top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); padding: 0; width: 44px; font-size: 20px; }
 
