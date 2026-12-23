@@ -1,12 +1,13 @@
 // 牌局核心：座位、發牌、輪流、計時、計分、斷線代打。不管資料怎麼傳，所以兩種玩法共用：
 //   server.js（Termux，區域網路）和 net.js（PWA，房主的手機當伺服器）
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'));
-  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens);
-})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens) {
-  // 三個遊戲共用座位、計時、分數、斷線處理。大老二的牌局寫在下面；另外兩個照同一套介面寫在自己的檔案：
-  //   start 發牌、move 出牌、finish 結算、view 大家看得到的資料、auto 電腦出牌
-  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens };
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'));
+  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts);
+})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts) {
+  // 所有遊戲共用座位、計時、分數、斷線處理。大老二的牌局寫在下面；其他遊戲照同一套介面寫在自己的檔案：
+  //   start 發牌、move 出牌、finish 結算、view 大家看得到的資料、auto 電腦出牌、slow 電腦要想多久（倍數）
+  //   傷心小棧多一個 pick：開打前四個人同時選牌傳給別人
+  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts };
   // 遊戲參數（毫秒）
   const DEFAULTS = {
     TURN_TIME: 30000,   // 每手限時
@@ -35,7 +36,7 @@
     const seats = [newSeat(), newSeat(), newSeat(), newSeat()];
     let host = null;            // person
     let kind = opts.kind in MODS ? opts.kind : 'bigtwo';   // 現在玩哪個遊戲
-    let g = null;               // 撿紅點、排七的牌局資料
+    let g = null;               // 大老二以外的遊戲，牌局資料放這裡
     let phase = 'lobby';        // lobby | playing | ended
     let round = 0;
     let turn = -1;              // 輪到哪個座位
@@ -115,15 +116,17 @@
       const deck = shuffled(), mod = MODS[kind];
       seats.forEach(s => { s.bot = !s.person; s.passed = false; });
       if (mod) {
-        const d = mod.start(deck, shuffled);
+        const d = mod.start(deck, shuffled, round);
         g = d.g;
         seats.forEach((s, i) => { s.hand = d.hands[i]; });
         phase = 'playing';
         table = shown = result = null;
         mustClub3 = false;
         event('deal', -1);
-        beginTurn(d.first === null ? round % 4 : d.first);   // 撿紅點輪流當第一家
+        const first = d.first === null ? round % 4 : d.first;   // 撿紅點、九九輪流當第一家
         round++;
+        if (g.passing) seats.forEach((s, i) => { if (s.bot) mod.pick(g, seats.map(x => x.hand), i, mod.advisePick(s.hand)); });
+        beginTurn(g.passing ? -1 : first);
         return;
       }
       g = null;
@@ -150,9 +153,17 @@
       clearTimeout(turnTimer);
       turnTimer = null;
       if (phase !== 'playing') return;
+      if (g && g.passing) {   // 傳牌：大家同時選，時間到還沒選的由電腦代選
+        deadline = Date.now() + TURN_TIME;
+        if (!anyOnline()) return;
+        turnTimer = setTimeout(() => {
+          if (Date.now() - deadline > 3000) { schedule(); broadcast(); } else autoPick(() => true);
+        }, TURN_TIME);
+        return;
+      }
       const s = seats[turn];
       const human = !s.bot && online(s.person);
-      const wait = human ? TURN_TIME : s.bot ? BOT_DELAY * (0.7 + Math.random() * 0.6) * (MODS[kind] ? MODS[kind].slow : 1) : AWAY_DELAY;
+      const wait = human ? TURN_TIME : s.bot ? BOT_DELAY * (0.7 + Math.random() * 0.6) * (!g ? 1 : typeof MODS[kind].slow === 'function' ? MODS[kind].slow(g) : MODS[kind].slow) : AWAY_DELAY;
       deadline = Date.now() + wait;
       if (!anyOnline()) return;   // 大家都斷線就暫停，等有人回來
       turnTimer = setTimeout(() => {
@@ -161,20 +172,34 @@
       }, wait);
     }
 
-    // 撿紅點、排七：出牌或蓋牌
-    function doMove(seat, act, card, timeout) {
+    // 傷心小棧：選三張傳給別人
+    function doPick(seat, cards) {
+      const hands = seats.map(s => s.hand), r = MODS[kind].pick(g, hands, seat, cards);
+      if (r.err) return r.err;
+      if (!r.done) { broadcast(); return null; }
+      seats.forEach((s, i) => { s.hand = hands[i]; });
+      event('swap', -1);
+      beginTurn(r.first);
+      return null;
+    }
+    function autoPick(who) {
+      seats.forEach((s, i) => { if (g && g.passing && !g.passing.picks[i] && who(s)) doPick(i, MODS[kind].advisePick(s.hand)); });
+    }
+
+    // 大老二以外的遊戲：出牌或蓋牌。opt：九九的加減（sign）和指定的人（to）
+    function doMove(seat, act, card, timeout, opt) {
       const mod = MODS[kind], hands = seats.map(s => s.hand);
       if (!hands[seat].includes(card)) return '請先選一張牌';
-      const r = mod.move(g, hands, seat, act, card);
+      const r = mod.move(g, hands, seat, act, card, opt, list => { const d = list.slice(); for (let i = d.length - 1; i > 0; i--) { const j = randomInt(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d; });
       if (r.err) return r.err;
       seats.forEach((s, i) => { s.hand = hands[i]; });
       event(r.ev.kind, seat, { ...r.ev, timeout: !!timeout });
-      if (r.over) endMod(); else beginTurn((seat + 1) % 4);
+      if (r.over) endMod(); else beginTurn(r.next === undefined ? (seat + 1) % 4 : r.next);
       return null;
     }
     function autoMove(timeout) {
       const a = MODS[kind].auto(g, seats.map(s => s.hand), turn);
-      doMove(turn, a.act, a.card, timeout);
+      doMove(turn, a.act, a.card, timeout, a);
     }
     function endMod() {
       clearTimeout(turnTimer);
@@ -184,10 +209,10 @@
       const winners = [0, 1, 2, 3].filter(i => f.delta[i] === top);
       f.delta.forEach((n, i) => addScore(i, n));
       result = {
-        winner: winners[0], winners,
+        winner: winners[0], winners, moon: f.moon,
         rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: 0, hand: f.show[i], pts: f.pts[i], delta: f.delta[i], total: scoreOf(i) })),
       };
-      event('end', winners[0], { last: ev.kind });
+      event('end', winners[0], { last: ev });
       broadcast();
     }
 
@@ -312,8 +337,12 @@
           case 'play':
           case 'pass':
             if (phase !== 'playing' || seat !== turn || m.turnId !== turnId) return send(me, stateFor(me));
-            if (g) err = doMove(seat, m.t, Array.isArray(m.cards) && m.cards.length === 1 ? m.cards[0] : -1);
+            if (g) err = doMove(seat, m.t, Array.isArray(m.cards) && m.cards.length === 1 ? m.cards[0] : -1, false, { sign: m.sign, to: m.to });
             else err = m.t === 'play' ? doPlay(seat, m.cards) : doPass(seat);
+            break;
+          case 'pick':
+            if (phase !== 'playing' || seat < 0 || !g || !g.passing || m.turnId !== turnId) return send(me, stateFor(me));
+            err = doPick(seat, m.cards);
             break;
           case 'sit': {   // 大廳裡換到別的空位
             const to = seats[m.seat];
@@ -356,6 +385,8 @@
     }
 
     const housekeeping = setInterval(() => {
+      // 傳牌時斷線的人由電腦代選，不用讓大家等
+      if (phase === 'playing' && g && g.passing && anyOnline()) autoPick(s => s.person && !online(s.person) && Date.now() - s.person.goneAt > AWAY_DELAY);
       const a = phase === 'lobby' && tidyLobby();
       const b = pickHost();
       if (a || b) broadcast();

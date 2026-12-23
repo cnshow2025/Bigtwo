@@ -3,6 +3,8 @@ const assert = require('node:assert');
 const R = require('../public/rules.js');
 const P = require('../public/redten.js');
 const V = require('../public/sevens.js');
+const N = require('../public/nines.js');
+const H = require('../public/hearts.js');
 const c = s => R.RANKS.indexOf(s.slice(1)) * 4 + 'CDHS'.indexOf(s[0]);
 const cs = s => s.split(' ').map(c);
 function shuffle() {
@@ -73,4 +75,103 @@ test('電腦贏過亂出的對手', () => {
   }
   console.log(`平均每局：撿紅點 +${a.toFixed(1)}，排七比對手少扣 ${b.toFixed(1)}`);
   assert(a > 10 && b > 5);
+});
+
+const mix = list => { const d = list.slice(); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; };
+function playN(brains) {
+  const { hands, g } = N.start(shuffle());
+  let t = 0;
+  for (let n = 1; n < 2000; n++) {
+    const a = brains[t] ? brains[t](g, hands, t) : N.auto(g, hands, t);
+    const r = N.move(g, hands, t, a.act, a.card, a, mix);
+    assert(!r.err, r.err);
+    assert(g.total >= 0 && g.total <= 99);
+    assert.equal(new Set([...hands.flat(), ...g.stock, ...g.pile]).size, 52);
+    assert.equal(hands.flat().length + g.stock.length + g.pile.length, 52);
+    if (r.over) return { f: N.finish(g), n };
+    assert(!g.out.includes(r.next) && N.legal(g.total, hands[r.next]).length);
+    t = r.next;
+  }
+  assert.fail('牌局沒有結束');
+}
+test('九九：每張牌的效果', () => {
+  assert.equal(N.after(50, c('SA')), 0);
+  assert.equal(N.after(50, c('HA')), 51);
+  for (const x of ['H4', 'H5', 'HJ']) assert.equal(N.after(99, c(x)), 99);
+  assert.equal(N.after(12, c('HK')), 99);
+  assert.equal(N.after(95, c('H10')), null);
+  assert.equal(N.after(95, c('H10'), -1), 85);
+  assert.equal(N.after(5, c('HQ'), -1), 0);
+  assert.equal(N.after(90, c('H9')), 99);
+  assert.equal(N.after(91, c('H9')), null);
+  const make = total => ({ total, dir: 1, stock: cs('C2 C3 C6 C7'), pile: [], out: [], last: null });
+  let g = make(10), h = [cs('H4 H5'), cs('H2'), cs('H3'), cs('H6')];
+  assert.equal(N.move(g, h, 0, 'play', c('H4'), {}, mix).next, 3, '迴轉後換成另一邊');
+  assert(N.move(g, h, 0, 'play', c('H5'), { to: 0 }, mix).err && N.move(g, h, 0, 'play', c('H5'), { to: '1' }, mix).err);
+  assert.equal(N.move(g, h, 0, 'play', c('H5'), { to: 2 }, mix).next, 2);
+  g = make(80); h = [cs('HK'), cs('H2 D2'), cs('HJ'), cs('H6')];
+  const r = N.move(g, h, 0, 'play', c('HK'), {}, mix);
+  assert.deepEqual([r.ev.gone, r.next, r.over], [[1], 2, false], '沒牌能出就出局，換下一家');
+  assert.deepEqual(N.finish({ out: [1, 3, 0] }), { delta: [1, -3, 3, -1], pts: [2, 4, 1, 3], show: [[], [], [], []] });
+});
+test('九九：每局都會結束', () => {
+  let most = 0, sumN = 0;
+  for (let i = 0; i < 1000; i++) { const { f, n } = playN([]); most = Math.max(most, n); sumN += n; assert.equal(f.delta.reduce((a, b) => a + b), 0); }
+  console.log(`九九平均 ${(sumN / 1000).toFixed(0)} 手，最長 ${most} 手`);
+});
+
+function playH(brains, round = 0) {
+  const { hands, g, first } = H.start(shuffle(), shuffle, round);
+  let t = first;
+  if (g.passing) for (let s = 0; s < 4; s++) { const r = H.pick(g, hands, s, brains[s] ? hands[s].slice(0, 3) : H.advisePick(hands[s])); assert(!r.err); if (r.done) t = r.first; }
+  assert.equal(new Set(hands.flat()).size, 52);
+  for (let n = 1; n <= 52; n++) {
+    const a = brains[t] ? brains[t](g, hands, t) : H.auto(g, hands, t);
+    const r = H.move(g, hands, t, a.act, a.card);
+    assert(!r.err, r.err);
+    if (r.over) { assert.equal(n, 52); return H.finish(g); }
+    t = r.next;
+  }
+  assert.fail('牌局沒有結束');
+}
+test('傷心小棧：跟牌規則', () => {
+  const t = s => cs(s).map((card, seat) => ({ seat, card }));
+  assert.deepEqual(H.legal(cs('C2 H3'), [], false, true), cs('C2'));
+  assert.deepEqual(H.legal(cs('C5 H3'), t('C2'), false, true), cs('C5'));
+  assert.deepEqual(H.legal(cs('H3 SQ D4'), t('C2'), false, true), cs('D4'), '第一輪不能出有分數的牌');
+  assert.deepEqual(H.legal(cs('H3 SQ'), t('C2'), false, true), cs('H3 SQ'));
+  assert.deepEqual(H.legal(cs('H3 D4'), [], false, false), cs('D4'));
+  assert.deepEqual(H.legal(cs('H3 D4'), [], true, false), cs('H3 D4'));
+  assert.deepEqual(H.legal(cs('H3 H4'), [], false, false), cs('H3 H4'));
+  const g = { trick: t('D9 DA H2'), broken: true, got: [[], [], [], []], tricks: 3 };
+  const r = H.move(g, [[], [], [], cs('SQ')], 3, 'play', c('SQ'));
+  assert.deepEqual([r.next, r.ev.pts, g.got[1].length], [1, 14, 4], '同花色最大的人吃');
+});
+test('傷心小棧：傳牌與計分', () => {
+  for (let round = 0; round < 4; round++) {
+    const { hands, g } = H.start(shuffle(), shuffle, round);
+    if (round === 3) { assert.equal(g.passing, null); continue; }
+    const from = hands.map(h => h.slice(0, 3)), to = [1, 3, 2][round];
+    assert(H.pick(g, hands, 0, from[1]).err && H.pick(g, hands, 0, [from[0][0], from[0][0], from[0][1]]).err);
+    for (let s = 0; s < 4; s++) H.pick(g, hands, s, from[s]);
+    for (let s = 0; s < 4; s++) { assert.equal(hands[s].length, 13); assert(from[s].every(x => hands[(s + to) % 4].includes(x))); }
+  }
+  const all = Array.from({ length: 52 }, (_, i) => i);
+  assert.equal(H.sum(all), 26);
+  assert.deepEqual(H.finish({ got: [[], all, [], []] }).delta, [-26, 0, -26, -26], '一個人全吃');
+  assert.deepEqual(H.finish({ got: [cs('SQ H2'), all.filter(x => !cs('SQ H2').includes(x)), [], []] }).delta, [-14, -12, 0, 0]);
+  for (let i = 0; i < 400; i++) { const s = playH([], i).pts.reduce((a, b) => a + b); assert(s === 26 || s === 78); }
+});
+test('九九、傷心小棧的電腦贏過亂出的對手', () => {
+  const rnd = a => a[Math.floor(Math.random() * a.length)];
+  const dumbN = (g, h, t) => { const card = rnd(N.legal(g.total, h[t])), sign = N.after(g.total, card) === null ? -1 : 1; return { act: 'play', card, sign, to: rnd([0, 1, 2, 3].filter(i => i !== t && !g.out.includes(i))) }; };
+  const dumbH = (g, h, t) => ({ act: 'play', card: rnd(H.legal(h[t], g.trick, g.broken, !g.tricks)) });
+  let a = 0, b = 0;
+  for (let i = 0; i < 1500; i++) {
+    a += playN([null, dumbN, dumbN, dumbN]).f.delta[0] / 1500;
+    const d = playH([null, dumbH, dumbH, dumbH], i).delta;
+    b += (d[0] - (d[1] + d[2] + d[3]) / 3) / 1500;
+  }
+  console.log(`平均每局：九九 +${a.toFixed(1)}，傷心小棧比對手少扣 ${b.toFixed(1)}`);
+  assert(a > 0.8 && b > 3);
 });

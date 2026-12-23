@@ -31,6 +31,14 @@
       <span class="fan"><i class="">6<br>♠&#xFE0E;</i><i class="">7<br>♠&#xFE0E;</i><i class="">8<br>♠&#xFE0E;</i></span>
       <b>排七</b><small>從 7 往兩邊接</small>
     </button>
+    <button class="pick" data-kind="nines">
+      <span class="fan"><i class="">K<br>♠&#xFE0E;</i><i class="red">5<br>♥&#xFE0E;</i></span>
+      <b>九九</b><small>別超過 99 點</small>
+    </button>
+    <button class="pick" data-kind="hearts">
+      <span class="fan"><i class="red">J<br>♥&#xFE0E;</i><i class="">Q<br>♠&#xFE0E;</i><i class="red">3<br>♥&#xFE0E;</i></span>
+      <b>傷心小棧</b><small>別吃到紅心</small>
+    </button>
   </div>
   <div class="row">
     <button id="resumeBtn" class="primary" hidden></button>
@@ -154,6 +162,43 @@
   <h3>計分</h3>
   <p>有人出完牌就結束。其他人每剩 1 張扣 1 分，剩 10 張以上加倍，13 張全剩是三倍。扣掉的分都給贏家。</p>
   </section>
+  <section data-rules="nines">
+  <h3>怎麼玩</h3>
+  <ul>
+    <li>每人 5 張。輪流出一張、補一張，桌上點數一直累加，不能超過 99</li>
+    <li>手上每張牌出了都會超過 99，就出局。最後留下的人贏</li>
+    <li>有人出局後點數不歸零，由下一家接著打。牌堆用完就把出過的牌重洗</li>
+  </ul>
+  <h3>特殊牌</h3>
+  <ul>
+    <li>♠A：點數歸零（其他 A 是 1 點）</li>
+    <li>4：迴轉，改變出牌方向</li>
+    <li>5：指定下一個出牌的人</li>
+    <li>10：加 10 或減 10；Q：加 20 或減 20</li>
+    <li>J：Pass，點數不變</li>
+    <li>K：直接變成 99</li>
+    <li>其他牌照點數加</li>
+  </ul>
+  <h3>計分</h3>
+  <p>第一名 +3、第二名 +1、第三名 -1、第四名 -3。</p>
+  <h3>其他</h3>
+  <p>每局輪流當第一家。每手 30 秒，逾時或斷線時由電腦代出。</p>
+  </section>
+  <section data-rules="hearts">
+  <h3>傳牌</h3>
+  <p>每人 13 張。開打前選 3 張傳給別人：第一局傳右家，第二局傳左家，第三局傳對家，第四局不傳，之後重複。</p>
+  <h3>怎麼出</h3>
+  <ul>
+    <li>有 ♣2 的人先出。其他人要跟同花色，沒有才能出別的花色</li>
+    <li>同花色最大的人吃下這一輪，下一輪由他先出。A 最大，2 最小</li>
+    <li>第一輪不能出<i>紅心</i>和 ♠Q，除非手上只有這些牌</li>
+    <li>有人出過<i>紅心</i>後，才能用<i>紅心</i>開頭</li>
+  </ul>
+  <h3>計分</h3>
+  <p>吃到<i>紅心</i>每張扣 1 分，♠Q 扣 13 分，扣最少的贏。一個人把 13 張<i>紅心</i>和 ♠Q 全部吃到時，他不扣分，其他三人各扣 26 分。</p>
+  <h3>其他</h3>
+  <p>傳牌和每手都是 30 秒，逾時或斷線時由電腦代選、代出。</p>
+  </section>
   <section data-rules="redten">
   <h3>怎麼撿</h3>
   <ul>
@@ -196,6 +241,8 @@
 <script src="rules.js"></script>
 <script src="redten.js"></script>
 <script src="sevens.js"></script>
+<script src="nines.js"></script>
+<script src="hearts.js"></script>
 <script src="engine.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="net.js"></script>

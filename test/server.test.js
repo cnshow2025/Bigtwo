@@ -138,28 +138,39 @@ test('四人連線整套流程', async t => {
   d.send({ t: 'game', kind: 'sevens' }); c.send({ t: 'game', kind: 'constructor' });
   await sleep(50);
   assert.equal(c.s.kind, 'bigtwo');
-  for (const kind of ['redten', 'sevens']) {
+  for (const kind of ['redten', 'sevens', 'nines', 'hearts']) {
     c.send({ t: 'game', kind });
     await until(() => d.s.kind === kind, '換成 ' + kind);
     assert.equal(d.s.seats[c.s.you].score, 0, '分數分開');
     c.send({ t: 'start' });
     await until(() => d.s.phase === 'playing' && c.s.phase === 'playing', '開始 ' + kind);
-    let acted = -1;
+    let acted = -1, picked = 0;
     const mod = require(`../public/${kind}.js`);
     await until(() => {
       for (const x of [c, d]) {
         const s = x.s;
         if (s.phase !== 'playing') continue;
         if (kind === 'redten') assert.equal(typeof s.g.stock, 'number');
+        else if (kind === 'nines') { assert.equal(typeof s.g.stock, 'number'); assert(!('pile' in s.g)); }
+        else if (kind === 'hearts') {
+          assert(!('got' in s.g));
+          if (s.g.passing) {   // 傳牌：只看得到自己選的
+            assert(!('picks' in s.g.passing));
+            if (!s.g.passing.done[s.you] && acted !== s.turnId * 10 + s.you) { acted = s.turnId * 10 + s.you; picked++; x.send({ t: 'pick', cards: s.hand.slice(0, 3), turnId: s.turnId }); }
+            continue;
+          }
+        }
         else { assert(!('cover' in s.g)); assert.equal(s.g.mine.length, s.g.covered[s.you]); }
         if (s.turn === s.you && s.turnId !== acted) {
           acted = s.turnId;
-          const a = kind === 'redten' ? { act: 'play', card: s.hand[0] } : mod.advise(s.hand, s.g.piles)[0];
-          x.send({ t: a.act, cards: [a.card], turnId: s.turnId });
+          const a = kind === 'redten' ? { act: 'play', card: s.hand[0] } : kind === 'sevens' ? mod.advise(s.hand, s.g.piles)[0]
+            : kind === 'nines' ? { act: 'play', ...mod.advise(s.hand, s.g.total, s.g.out, s.you)[0] } : mod.advise(s.hand, s.g.trick, s.g.broken, !s.g.tricks, [])[0];
+          x.send({ t: a.act, cards: [a.card], turnId: s.turnId, sign: a.sign, to: a.to });
         }
       }
       return c.s.phase === 'ended' && d.s.phase === 'ended';
-    }, kind + ' 打完', 30000);
+    }, kind + ' 打完', 60000);
+    if (kind === 'hearts') assert.equal(picked, 2);
     c.send({ t: 'lobby' });
     await until(() => c.s.phase === 'lobby', '回大廳');
   }

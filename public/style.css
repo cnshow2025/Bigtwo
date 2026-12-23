@@ -45,7 +45,7 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #qrRoom { font-size: 34px; font-weight: 800; letter-spacing: .12em; line-height: 1; }
 
 /* 首頁：三張可以選的遊戲 */
-#picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: min(600px, 100%); }
+#picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; width: min(760px, 100%); }
 .pick { min-width: 0; padding: 14px 6px 12px; display: grid; justify-items: center; gap: 2px; white-space: normal; background: var(--cloth); border-radius: 14px; }
 .pick b { font-size: 22px; line-height: 1.25; }
 .pick small { color: var(--muted); font-weight: 400; font-size: 13px; line-height: 1.3; }
@@ -143,6 +143,26 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 .cell.can { background: #f0b84044; box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); cursor: pointer; }
 .cell.last { box-shadow: 0 0 0 2px var(--gold); }
 .cell.pop { animation: pop .28s ease-out; }
+/* 九九：點數最大最醒目 */
+#played.nines { align-items: center; gap: 18px; min-height: 0; --s: .72; }
+.total { min-width: 2.2em; text-align: center; line-height: 1; }
+.total b { display: block; font-size: clamp(54px, 17dvh, 96px); font-weight: 900; font-variant-numeric: tabular-nums; }
+.total small { color: var(--muted); font-size: 14px; }
+.total.hot b { color: #ff8d80; }
+.total.pop b { animation: pop .28s ease-out; }
+.card.ghost { background: none; border: 2px dashed var(--line); box-shadow: none; }
+#played.nines .card em, .slot .card em { position: absolute; font-style: normal; font-weight: 800; line-height: 1.35; padding: 0 .3em; border-radius: 4px; background: var(--gold); color: #2a1c00; white-space: nowrap; letter-spacing: 0; }
+#played.nines .card em { left: 5%; bottom: 4%; font-size: 12px; z-index: 1; }
+.slot .card em { left: 5%; bottom: 4%; font-size: 12px; z-index: 1; }
+#played.nines .card.new { animation: pop .28s ease-out; }
+.opp.aim { border-color: #fff; background: #3a6a3f; cursor: pointer; opacity: 1; } .opp.aim small { color: #fff; font-weight: 700; }
+/* 傷心小棧：上下左右四家 */
+#played.cross { position: relative; width: calc(var(--ch) * var(--s, .6) * 3.1); height: calc(var(--ch) * var(--s, .6) * 2 + 4px); min-height: 0; }
+#played.cross .card { position: absolute; }
+#played.cross .p0 { left: 50%; bottom: 0; translate: -50% 0; } #played.cross .p2 { left: 50%; top: 0; translate: -50% 0; }
+#played.cross .p3 { left: 0; top: 50%; translate: 0 -50%; } #played.cross .p1 { right: 0; top: 50%; translate: 0 -50%; }
+#played.cross .card.hit { outline: 3px solid var(--gold); outline-offset: 1px; z-index: 1; }
+#played.cross .card.new { animation: pop .28s ease-out; }
 @media (orientation: landscape) {
   #game:not([data-kind=bigtwo]) { grid-template: "top center right" auto "left center right" minmax(0, 1fr) "bar bar bar" auto "hand hand hand" auto / clamp(104px, 19vw, 150px) minmax(0, 1fr) clamp(104px, 19vw, 150px); }
   #game:not([data-kind=bigtwo]) .top { min-width: 0; width: 100%; }
@@ -174,10 +194,15 @@ dialog ul { margin: 0; padding-left: 20px; }
 
 #toast { position: fixed; z-index: 9; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); background: #0c1626ee; border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; font-weight: 700; text-align: center; max-width: 90vw; pointer-events: none; }
 
+/* 九九的點數在正中間，橫拿時訊息改放右上角，不要蓋住 */
+@media (orientation: landscape) { #game[data-kind=nines]:not([hidden]) ~ #toast { left: auto; right: calc(max(8px, env(safe-area-inset-right)) + 52px); transform: none; padding: 8px 12px; font-size: 15px; max-width: 30vw; } }
+
 /* 直拿手機也能玩 */
 @media (orientation: portrait) {
   :root { --cw: clamp(58px, 18vw, 96px); --ch: calc(var(--cw) / .7); }
   #lobbySeats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #picks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pick { grid-column: span 2; } .pick:nth-child(n+4) { grid-column: span 3; }
+  #kindTabs { flex-wrap: wrap; justify-content: center; } #kindTabs button { padding: 0 12px; font-size: 16px; }
   .pick { padding: 14px 2px 10px; } .pick b { font-size: 19px; } .fan i { width: 36px; margin: 0 -5px; }
   .srow { font-size: 14px; gap: 2px; }
   #game { grid-template: "top top" auto "left right" auto "center center" minmax(0, 1fr) "bar bar" auto "hand hand" auto / 1fr 1fr; gap: 10px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
@@ -195,6 +220,7 @@ dialog ul { margin: 0; padding-left: 20px; }
   #join h1 { font-size: 28px; } #joinForm { gap: 6px; } #joinForm button, #joinForm input { height: 42px; min-height: 0; }
   #menuDlg .col { grid-template-columns: 1fr 1fr; }
 }
+@media (orientation: landscape) and (max-width: 700px) { #picks { gap: 6px; } .pick b { font-size: 17px; } .pick small { font-size: 12px; } .fan i { width: 32px; height: 50px; margin: 0 -4px; font-size: 16px; padding-left: 3px; } .fan { height: 56px; } }
 /* 橫拿時瀏覽器網址列會吃掉高度，改用更緊湊的排法 */
 @media (orientation: landscape) and (max-height: 370px) {
   :root { --ch: clamp(78px, 28dvh, 104px); }

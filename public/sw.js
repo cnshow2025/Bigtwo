@@ -1,7 +1,7 @@
 // 離線快取：安裝後沒有網路也能開，和電腦打
 // 版本號由 scripts/deploy.sh 在上線時換掉；換了版本，手機下次打開就會更新
 const CACHE = 'bigtwo-__VERSION__';
-const FILES = ['./', 'index.html', 'style.css', 'config.js', 'rules.js', 'redten.js', 'sevens.js', 'engine.js', 'peerjs.min.js', 'net.js', 'qrcode.js', 'sfx.js', 'game.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'config.js', 'rules.js', 'redten.js', 'sevens.js', 'nines.js', 'hearts.js', 'engine.js', 'peerjs.min.js', 'net.js', 'qrcode.js', 'sfx.js', 'game.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
