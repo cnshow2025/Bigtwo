@@ -40,6 +40,7 @@ window.Sfx = (() => {
   return {
     play: n => { for (let i = 0; i < n; i++) snap(i * 0.035); },
     bomb: () => { snap(0, 1, 500); [196, 262, 392, 523].forEach((f, i) => tone(f, 0.3, i * 0.06, 0.2, 'sawtooth')); },
+    take: good => { snap(0, 0.4); if (good) { tone(784, 0.12, 0.05, 0.14); tone(1175, 0.2, 0.13, 0.14); } },
     pass: () => tone(220, 0.12, 0, 0.12),
     turn: () => { tone(660, 0.14); tone(880, 0.22, 0.11); },
     deal: () => { for (let i = 0; i < 13; i++) snap(i * 0.035, 0.25, 2600); },

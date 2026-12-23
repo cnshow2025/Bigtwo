@@ -7,17 +7,42 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="大老二">
+<meta name="apple-mobile-web-app-title" content="撲克牌">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>大老二</title>
+<title>撲克牌</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<main id="join" class="screen">
-  <h1>大老二</h1>
+<main id="home" class="screen" data-web>
+  <h1>撲克牌</h1>
+  <div id="picks">
+    <button class="pick" data-kind="bigtwo">
+      <span class="fan"><i class="red">A<br>♥&#xFE0E;</i><i class="">2<br>♣&#xFE0E;</i><i class="">2<br>♠&#xFE0E;</i></span>
+      <b>大老二</b><small>先出完牌的贏</small>
+    </button>
+    <button class="pick" data-kind="redten">
+      <span class="fan"><i class="red">9<br>♥&#xFE0E;</i><i class="red">A<br>♦&#xFE0E;</i></span>
+      <b>撿紅點</b><small>湊成 10 點撿紅牌</small>
+    </button>
+    <button class="pick" data-kind="sevens">
+      <span class="fan"><i class="">6<br>♠&#xFE0E;</i><i class="">7<br>♠&#xFE0E;</i><i class="">8<br>♠&#xFE0E;</i></span>
+      <b>排七</b><small>從 7 往兩邊接</small>
+    </button>
+  </div>
+  <div class="row">
+    <button id="resumeBtn" class="primary" hidden></button>
+    <button id="codeBtn">用房號加入</button>
+    <button id="installBtn" hidden>安裝成 App</button>
+    <button id="quitBtn">結束遊戲</button>
+  </div>
+  <p class="note" id="iosHint" hidden>iPhone 要全螢幕：點「分享」→「加入主畫面」，再從主畫面打開。</p>
+</main>
+
+<main id="join" class="screen" hidden>
+  <h1 id="joinTitle">撲克牌</h1>
   <form id="joinForm" autocomplete="off">
     <label for="nameInput">你的名字</label>
     <input id="nameInput" maxlength="8" placeholder="最多 8 個字">
@@ -26,22 +51,18 @@
       <button id="soloBtn" type="button">和電腦打</button>
       <button id="hostBtn" type="button" class="primary">開房間</button>
     </div>
-    <div class="pair" data-web>
-      <input id="roomInput" inputmode="numeric" maxlength="5" placeholder="朋友的房號" aria-label="朋友的房號">
-      <button id="guestBtn" type="submit">加入</button>
+    <div class="pair" id="guestBtns" data-web>
+      <input id="roomInput" inputmode="numeric" maxlength="5" placeholder="5 位數房號" aria-label="朋友的房號">
+      <button id="guestBtn" type="submit" class="primary">加入</button>
     </div>
-    <div id="lastRow">
-      <button id="resumeBtn" type="button" hidden></button>
-      <button id="quitBtn" type="button">結束遊戲</button>
-    </div>
+    <button id="backBtn" type="button" data-web>回上一頁</button>
   </form>
   <p class="note" data-lan>大家連同一個熱點或 Wi-Fi，開同一個網址就能一起打。</p>
-  <button id="installBtn" hidden>安裝成 App</button>
-  <p class="note" id="iosHint" hidden>iPhone 要全螢幕：點「分享」→「加入主畫面」，再從主畫面打開。</p>
 </main>
 
 <main id="lobby" class="screen" hidden>
-  <h1>大老二</h1>
+  <h1 id="lobbyTitle"></h1>
+  <div id="kindTabs" role="group" aria-label="選遊戲"></div>
   <div id="lobbySeats"></div>
   <p id="roomLine" hidden></p>
   <p class="note" id="lobbyNote"></p>
@@ -109,7 +130,8 @@
 </dialog>
 
 <dialog id="rulesDlg">
-  <h2 tabindex="-1" autofocus>規則</h2>
+  <h2 id="rulesTitle" tabindex="-1" autofocus></h2>
+  <section data-rules="bigtwo">
   <h3>大小</h3>
   <p>點數由大到小：2 A K Q J 10 9 8 7 6 5 4 3。點數相同比花色：♠ &gt; <i>♥</i> &gt; <i>♦</i> &gt; ♣。</p>
   <h3>可以出的牌</h3>
@@ -131,6 +153,40 @@
   </ul>
   <h3>計分</h3>
   <p>有人出完牌就結束。其他人每剩 1 張扣 1 分，剩 10 張以上加倍，13 張全剩是三倍。扣掉的分都給贏家。</p>
+  </section>
+  <section data-rules="redten">
+  <h3>怎麼撿</h3>
+  <ul>
+    <li>每人 6 張，桌上翻開 4 張，其餘是牌堆</li>
+    <li>輪到你時出一張手牌，再自動翻一張牌堆的牌。兩張都可以撿桌上的牌</li>
+    <li>A 到 9：兩張加起來是 10 就能撿（A 配 9、2 配 8、3 配 7、4 配 6、5 配 5）</li>
+    <li>10、J、Q、K：撿同點數的牌</li>
+    <li>有兩張可以撿時，自動撿分數高的。桌上已有三張同點數（5、10、J、Q、K）時，第四張全收</li>
+    <li>撿不到，牌就留在桌上</li>
+  </ul>
+  <h3>每張牌的分數</h3>
+  <ul>
+    <li>紅 A（<i>♥</i><i>♦</i>）：20 分；紅 9、10、J、Q、K：10 分；紅 2 到 8：照點數</li>
+    <li>♠A：30 分；♣A：40 分；其他黑牌：0 分</li>
+  </ul>
+  <h3>計分</h3>
+  <p>全部共 280 分，每人以 70 分為基準：撿到 95 分就是 +25，撿到 50 分就是 -20。</p>
+  <h3>其他</h3>
+  <p>每局輪流當第一家。每手 30 秒，逾時或斷線時由電腦代出。</p>
+  </section>
+  <section data-rules="sevens">
+  <h3>怎麼出</h3>
+  <ul>
+    <li>每人 13 張。有黑桃 7 的人先出黑桃 7</li>
+    <li>輪到你時，可以出任何花色的 7，或接在同花色的兩端：往下接到 A，往上接到 K</li>
+    <li>有牌可以出就一定要出</li>
+    <li>沒有牌可以出時，選一張蓋起來。蓋掉的牌別人看不到，後面的牌也就接不上了</li>
+  </ul>
+  <h3>計分</h3>
+  <p>大家的牌都出完後，蓋的牌照點數扣分：A 是 1 分，J、Q、K 是 11、12、13 分。扣最少的人贏。</p>
+  <h3>其他</h3>
+  <p>每手 30 秒，逾時或斷線時由電腦代出。</p>
+  </section>
   <button data-close>關閉</button>
 </dialog>
 
@@ -138,6 +194,8 @@
 
 <script src="config.js"></script>
 <script src="rules.js"></script>
+<script src="redten.js"></script>
+<script src="sevens.js"></script>
 <script src="engine.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="net.js"></script>

@@ -36,13 +36,14 @@ window.Net = (() => {
   function dropSave() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
 
   // online：要不要讓朋友連進來；saved：接著上次的牌局打
-  function host(joinMsg, cb, { online, saved }) {
+  function host(joinMsg, cb, { online, saved, kind }) {
     let room = online ? (saved && saved.room) || newRoom() : null;
     let stopped = false, peer = null, everOpen = false;
     const guests = new Set();
     const game = window.Engine.createGame({
       config: window.BIGTWO.config,
       saved: saved && saved.game,
+      kind,
       onChange() {
         if (stopped) return;
         try { localStorage.setItem(SAVE_KEY, JSON.stringify({ at: Date.now(), room, game: game.save() })); } catch {}

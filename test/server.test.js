@@ -124,6 +124,48 @@ test('四人連線整套流程', async t => {
   c.send({ t: 'start' });
   await until(() => c.s.phase === 'ended', '單人局', 20000);
   assert.equal(c.s.result.rows.filter(r => r.bot).length, 3);
+
+  // 換遊戲：只有房主在大廳可以換；分數分開；牌堆和別人蓋的牌不能傳出去
+  c.auto = false;
+  c.send({ t: 'game', kind: 'redten' });
+  await sleep(50);
+  assert.equal(c.s.kind, 'bigtwo', '牌局中不能換');
+  c.send({ t: 'lobby' });
+  await d.open();
+  await until(() => c.s.phase === 'lobby' && d.s.phase === 'lobby' && d.s.you >= 0, '丁回來');
+  d.auto = false;
+  const big = c.s.seats[c.s.you].score;
+  d.send({ t: 'game', kind: 'sevens' }); c.send({ t: 'game', kind: 'constructor' });
+  await sleep(50);
+  assert.equal(c.s.kind, 'bigtwo');
+  for (const kind of ['redten', 'sevens']) {
+    c.send({ t: 'game', kind });
+    await until(() => d.s.kind === kind, '換成 ' + kind);
+    assert.equal(d.s.seats[c.s.you].score, 0, '分數分開');
+    c.send({ t: 'start' });
+    await until(() => d.s.phase === 'playing' && c.s.phase === 'playing', '開始 ' + kind);
+    let acted = -1;
+    const mod = require(`../public/${kind}.js`);
+    await until(() => {
+      for (const x of [c, d]) {
+        const s = x.s;
+        if (s.phase !== 'playing') continue;
+        if (kind === 'redten') assert.equal(typeof s.g.stock, 'number');
+        else { assert(!('cover' in s.g)); assert.equal(s.g.mine.length, s.g.covered[s.you]); }
+        if (s.turn === s.you && s.turnId !== acted) {
+          acted = s.turnId;
+          const a = kind === 'redten' ? { act: 'play', card: s.hand[0] } : mod.advise(s.hand, s.g.piles)[0];
+          x.send({ t: a.act, cards: [a.card], turnId: s.turnId });
+        }
+      }
+      return c.s.phase === 'ended' && d.s.phase === 'ended';
+    }, kind + ' 打完', 30000);
+    c.send({ t: 'lobby' });
+    await until(() => c.s.phase === 'lobby', '回大廳');
+  }
+  c.send({ t: 'game', kind: 'bigtwo' });
+  await until(() => c.s.kind === 'bigtwo', '換回大老二');
+  assert.equal(c.s.seats[c.s.you].score, big);
   assert.equal((await fetch(`http://127.0.0.1:${PORT}/%E0%A4%A`)).status, 400);
   assert.equal((await fetch(`http://127.0.0.1:${PORT}/..%2fserver.js`)).status, 403);
   assert.equal(srv.exitCode, null);

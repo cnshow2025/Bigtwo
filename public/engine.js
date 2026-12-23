@@ -1,9 +1,12 @@
 // 牌局核心：座位、發牌、輪流、計時、計分、斷線代打。不管資料怎麼傳，所以兩種玩法共用：
 //   server.js（Termux，區域網路）和 net.js（PWA，房主的手機當伺服器）
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'));
-  else root.Engine = factory(root.Rules);
-})(typeof self !== 'undefined' ? self : this, function (R) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'));
+  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens);
+})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens) {
+  // 三個遊戲共用座位、計時、分數、斷線處理。大老二的牌局寫在下面；另外兩個照同一套介面寫在自己的檔案：
+  //   start 發牌、move 出牌、finish 結算、view 大家看得到的資料、auto 電腦出牌
+  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens };
   // 遊戲參數（毫秒）
   const DEFAULTS = {
     TURN_TIME: 30000,   // 每手限時
@@ -20,17 +23,19 @@
     return a[0] % n;
   }
 
-  // opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
+  // opts.kind：一開始玩哪個遊戲；opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
   function createGame(opts = {}) {
     const { TURN_TIME, BOT_DELAY, AWAY_DELAY, SEAT_HOLD } = { ...DEFAULTS, ...opts.config };
 
     // ===== 狀態 =====
     // people：每支手機一個人，用手機裡存的 token 認人，斷線重連才能拿回原本的牌
-    const people = new Map();   // token -> { token, name, conn, goneAt, score }
+    const people = new Map();   // token -> { token, name, conn, goneAt, scores: { 遊戲: 分數 } }
     // 座位：person 是真人；開局時沒有真人的座位由電腦坐（bot = true）
     const newSeat = () => ({ person: null, bot: false, hand: [], passed: false, botScore: 0 });
     const seats = [newSeat(), newSeat(), newSeat(), newSeat()];
     let host = null;            // person
+    let kind = opts.kind in MODS ? opts.kind : 'bigtwo';   // 現在玩哪個遊戲
+    let g = null;               // 撿紅點、排七的牌局資料
     let phase = 'lobby';        // lobby | playing | ended
     let round = 0;
     let turn = -1;              // 輪到哪個座位
@@ -47,7 +52,8 @@
     const anyOnline = () => [...people.values()].some(online);
     const seatOf = p => seats.findIndex(s => s.person === p);
     const nameOf = i => (seats[i].person ? seats[i].person.name : BOT_NAMES[i]);
-    const scoreOf = i => (seats[i].person ? seats[i].person.score : seats[i].botScore);
+    const scoreOf = i => (seats[i].person ? seats[i].person.scores[kind] || 0 : seats[i].botScore);
+    const addScore = (i, n) => { const s = seats[i]; if (s.person) s.person.scores[kind] = scoreOf(i) + n; else s.botScore += n; };
     const waiting = () => [...people.values()].filter(p => online(p) && seatOf(p) < 0);
 
     function send(p, msg) { if (online(p)) p.conn.send(msg); }
@@ -57,7 +63,7 @@
     function stateFor(p) {
       const you = seatOf(p);
       return {
-        t: 'state', phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
+        t: 'state', kind, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
         seats: seats.map((s, i) => ({
           taken: !!s.person || s.bot, name: s.person || s.bot ? nameOf(i) : '', bot: s.bot, online: s.bot || online(s.person),
           count: s.hand.length, passed: s.passed, score: s.person || s.bot ? scoreOf(i) : 0,
@@ -106,10 +112,22 @@
 
     function startRound() {
       fillSeats();
-      const deck = shuffled();
+      const deck = shuffled(), mod = MODS[kind];
+      seats.forEach(s => { s.bot = !s.person; s.passed = false; });
+      if (mod) {
+        const d = mod.start(deck, shuffled);
+        g = d.g;
+        seats.forEach((s, i) => { s.hand = d.hands[i]; });
+        phase = 'playing';
+        table = shown = result = null;
+        mustClub3 = false;
+        event('deal', -1);
+        beginTurn(d.first === null ? round % 4 : d.first);   // 撿紅點輪流當第一家
+        round++;
+        return;
+      }
+      g = null;
       seats.forEach((s, i) => {
-        s.bot = !s.person;
-        s.passed = false;
         s.hand = deck.slice(i * 13, i * 13 + 13).sort((a, b) => a - b);
       });
       phase = 'playing';
@@ -134,7 +152,7 @@
       if (phase !== 'playing') return;
       const s = seats[turn];
       const human = !s.bot && online(s.person);
-      const wait = human ? TURN_TIME : s.bot ? BOT_DELAY * (0.7 + Math.random() * 0.6) : AWAY_DELAY;
+      const wait = human ? TURN_TIME : s.bot ? BOT_DELAY * (0.7 + Math.random() * 0.6) * (MODS[kind] ? MODS[kind].slow : 1) : AWAY_DELAY;
       deadline = Date.now() + wait;
       if (!anyOnline()) return;   // 大家都斷線就暫停，等有人回來
       turnTimer = setTimeout(() => {
@@ -143,12 +161,44 @@
       }, wait);
     }
 
+    // 撿紅點、排七：出牌或蓋牌
+    function doMove(seat, act, card, timeout) {
+      const mod = MODS[kind], hands = seats.map(s => s.hand);
+      if (!hands[seat].includes(card)) return '請先選一張牌';
+      const r = mod.move(g, hands, seat, act, card);
+      if (r.err) return r.err;
+      seats.forEach((s, i) => { s.hand = hands[i]; });
+      event(r.ev.kind, seat, { ...r.ev, timeout: !!timeout });
+      if (r.over) endMod(); else beginTurn((seat + 1) % 4);
+      return null;
+    }
+    function autoMove(timeout) {
+      const a = MODS[kind].auto(g, seats.map(s => s.hand), turn);
+      doMove(turn, a.act, a.card, timeout);
+    }
+    function endMod() {
+      clearTimeout(turnTimer);
+      phase = 'ended';
+      turn = -1;
+      const f = MODS[kind].finish(g), top = Math.max(...f.delta);
+      const winners = [0, 1, 2, 3].filter(i => f.delta[i] === top);
+      f.delta.forEach((n, i) => addScore(i, n));
+      result = {
+        winner: winners[0], winners,
+        rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: 0, hand: f.show[i], pts: f.pts[i], delta: f.delta[i], total: scoreOf(i) })),
+      };
+      event('end', winners[0], { last: ev.kind });
+      broadcast();
+    }
+
     function timeUp() {
+      if (g) return autoMove(true);
       if (table) doPass(turn, true);
       else doPlay(turn, [seats[turn].hand[0]], true);   // 手牌由小到大，第一張就是最小的
     }
 
     function autoPlay() {
+      if (g) return autoMove(false);
       const others = seats.filter((_, i) => i !== turn).map(s => s.hand.length);
       const a = R.advise(seats[turn].hand, table, mustClub3 ? R.CLUB3 : null, others);
       if (a.pass) doPass(turn);
@@ -197,9 +247,9 @@
       turn = -1;
       const delta = seats.map((s, i) => (i === winner ? 0 : -R.penalty(s.hand.length)));
       delta[winner] = -delta.reduce((a, b) => a + b, 0);
-      seats.forEach((s, i) => { if (s.person) s.person.score += delta[i]; else s.botScore += delta[i]; });
+      delta.forEach((n, i) => addScore(i, n));
       result = {
-        winner,
+        winner, winners: [winner],
         rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: s.hand.length, hand: s.hand, delta: delta[i], total: scoreOf(i) })),
       };
       event('end', winner);
@@ -210,6 +260,7 @@
       clearTimeout(turnTimer);
       phase = 'lobby';
       turn = -1;
+      g = null;
       table = shown = result = null;
       for (const s of seats) Object.assign(s, { bot: false, hand: [], passed: false, botScore: 0 });
       tidyLobby();
@@ -236,7 +287,7 @@
         if (!/^[\w-]{8,64}$/.test(token)) return;
         let p = people.get(token);
         if (!p) {
-          p = { token, name: '', conn: null, goneAt: 0, score: 0 };
+          p = { token, name: '', conn: null, goneAt: 0, scores: {} };
           people.set(token, p);
         }
         const old = p.conn;
@@ -261,7 +312,8 @@
           case 'play':
           case 'pass':
             if (phase !== 'playing' || seat !== turn || m.turnId !== turnId) return send(me, stateFor(me));
-            err = m.t === 'play' ? doPlay(seat, m.cards) : doPass(seat);
+            if (g) err = doMove(seat, m.t, Array.isArray(m.cards) && m.cards.length === 1 ? m.cards[0] : -1);
+            else err = m.t === 'play' ? doPlay(seat, m.cards) : doPass(seat);
             break;
           case 'sit': {   // 大廳裡換到別的空位
             const to = seats[m.seat];
@@ -271,6 +323,12 @@
             broadcast();
             break;
           }
+          case 'game':   // 房主在大廳換遊戲
+            if (me !== host || phase !== 'lobby' || typeof m.kind !== 'string' || !Object.hasOwn(MODS, m.kind) || m.kind === kind) return;
+            kind = m.kind;
+            round = 0;
+            broadcast();
+            break;
           case 'start':
             if (me === host && phase !== 'playing') startRound();
             break;
@@ -279,7 +337,7 @@
             break;
           case 'resetScore':
             if (me !== host || phase !== 'lobby') return;
-            for (const p of people.values()) p.score = 0;
+            for (const p of people.values()) p.scores[kind] = 0;
             round = 0;
             broadcast();
             break;
@@ -306,15 +364,17 @@
     // ===== 存檔：房主的 App 被系統關掉時，可以接著打 =====
     function save() {
       return {
-        people: [...people.values()].map(p => ({ token: p.token, name: p.name, score: p.score })),
+        people: [...people.values()].map(p => ({ token: p.token, name: p.name, scores: p.scores })),
         seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed, botScore: s.botScore })),
-        host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, result, evN: ev.n,
+        kind, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, result, evN: ev.n,
       };
     }
     function load(d) {
-      for (const p of d.people) people.set(p.token, { ...p, conn: null, goneAt: Date.now() });
+      for (const p of d.people) people.set(p.token, { token: p.token, name: p.name, scores: p.scores || { bigtwo: p.score || 0 }, conn: null, goneAt: Date.now() });   // 舊版存檔只有大老二的分數
       d.seats.forEach((s, i) => Object.assign(seats[i], { person: people.get(s.token) || null, bot: s.bot, hand: s.hand, passed: s.passed, botScore: s.botScore }));
       host = people.get(d.host) || null;
+      kind = d.kind || 'bigtwo';
+      g = d.g || null;
       ({ phase, round, turn, turnId, table, shown, mustClub3, result } = d);
       ev = { n: d.evN };
     }
@@ -325,5 +385,5 @@
     return { attach, save, stop };
   }
 
-  return { createGame };
+  return { createGame, KINDS: Object.keys(MODS) };
 });
