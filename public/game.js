@@ -440,6 +440,15 @@
     $('guestBtn').classList.toggle('primary', !!invited);
   }
 
+  // 結束遊戲：網頁不一定能關掉自己（iPhone、一般瀏覽器分頁會被擋），關不掉就告訴使用者怎麼關
+  $('quitBtn').onclick = async () => {
+    if (net) backToStart();
+    session.set(null);
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    window.close();
+    setTimeout(() => { if (!window.closed && document.visibilityState === 'visible') toast('這裡無法自動關閉，請按返回鍵或滑掉 App', 4000); }, 500);
+  };
+
   let invited = null;
   $('nameInput').value = store.get('name') || '';
   $('iosHint').hidden = !/iPhone|iPad/.test(navigator.userAgent) || installed;

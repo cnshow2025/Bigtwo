@@ -39,6 +39,8 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #joinForm { display: grid; gap: 8px; width: min(300px, 100%); }
 #joinForm button { height: 48px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+#lastRow { display: flex; gap: 8px; }
+#lastRow button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
 #roomLine b { font-size: 26px; letter-spacing: .1em; color: var(--gold); font-variant-numeric: tabular-nums; margin: 0 .3em; }
 #qrRoom { font-size: 34px; font-weight: 800; letter-spacing: .12em; line-height: 1; }
 
@@ -151,6 +153,7 @@ dialog ul { margin: 0; padding-left: 20px; }
 @media (orientation: portrait) { .left, .right { margin: 0; align-self: start; } }
 @media (orientation: landscape) and (max-height: 420px) {
   h1 { font-size: 32px; } .screen { gap: 8px; }
+  #join h1 { font-size: 28px; } #joinForm { gap: 6px; } #joinForm button, #joinForm input { height: 42px; min-height: 0; }
   #menuDlg .col { grid-template-columns: 1fr 1fr; }
 }
 /* 橫拿時瀏覽器網址列會吃掉高度，改用更緊湊的排法 */
