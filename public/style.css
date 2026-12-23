@@ -84,6 +84,9 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #actions { display: flex; align-items: center; gap: 10px; }
 #passBtn, #playBtn { height: 58px; font-size: 22px; border-radius: 14px; }
 #passBtn { min-width: 112px; } #playBtn { min-width: 136px; }
+/* 出牌：能出時最亮並加白框；還不能出時用淺一點的底色，字仍然看得清楚 */
+#playBtn { background: #ffd043; border: 3px solid #fff; color: #1b1200; box-shadow: 0 0 14px #ffd04399; }
+#playBtn:disabled { opacity: 1; background: #d3bd86; border-color: transparent; box-shadow: none; }
 
 /* 手牌：張數多時自動重疊，最後一張永遠完整 */
 #hand { grid-area: hand; display: flex; justify-content: center; height: calc(var(--ch) + 16px); padding-top: 16px; touch-action: none; }
