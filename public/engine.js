@@ -15,6 +15,7 @@
     AWAY_DELAY: 4000,   // 斷線的人輪到時，等多久由電腦代打
     SEAT_HOLD: 20000,   // 大廳裡斷線後座位（和房主）保留多久
   };
+  const RANK_SCORE = [3, 2, 1, 0];   // 大老二：第一名到第四名各得幾分
   const BOT_NAMES = ['阿福', '小梅', '老陳', '阿珠'];
 
   // 0 ~ n-1 的公平亂數
@@ -44,6 +45,7 @@
     let deadline = 0;
     let table = null;           // 桌上要壓的牌 { seat, type, key, cards }
     let shown = null;           // 畫面上最後一手牌（一輪結束後還留著給大家看）
+    let finished = [];          // 大老二已經出完牌的座位，照名次排
     let mustClub3 = false;      // 開局第一手一定要有梅花 3
     let result = null;
     let ev = { n: 0 };          // 最近發生的事，給手機播音效和動畫
@@ -71,7 +73,7 @@
         })),
         hand: you >= 0 ? seats[you].hand : [],
         turn, turnId, timeLeft: Math.max(0, deadline - Date.now()), turnTime: TURN_TIME,
-        table, shown, mustClub3, result, ev,
+        table, shown, mustClub3, finished, result, ev,
         waiting: waiting().map(w => w.name),
       };
     }
@@ -137,6 +139,7 @@
       round++;
       table = shown = result = null;
       mustClub3 = true;
+      finished = [];
       event('deal', -1);
       beginTurn(seats.findIndex(s => s.hand.includes(R.CLUB3)));
     }
@@ -242,8 +245,9 @@
       s.hand = s.hand.filter(c => !cards.includes(c));
       mustClub3 = false;
       table = shown = { seat, type: p.type, key: p.key, cards: p.cards };
-      event('play', seat, { type: p.type, left: s.hand.length, timeout: !!timeout });
-      if (!s.hand.length) endRound(seat);
+      if (!s.hand.length) finished.push(seat);
+      event('play', seat, { type: p.type, left: s.hand.length, place: s.hand.length ? 0 : finished.length, timeout: !!timeout });
+      if (finished.length === 3) endRound();   // 剩一個人還有牌，名次就定了
       else advance(seat);
       return null;
     }
@@ -257,25 +261,27 @@
     }
 
     function advance(from) {
+      const done = i => finished.includes(i);
       let next = from;
-      do next = (next + 1) % 4; while (seats[next].passed && next !== table.seat);
-      if (next === table.seat) {   // 其他三家都 Pass 了：這一輪結束，由他重新先出
+      do next = (next + 1) % 4; while (next !== table.seat && (seats[next].passed || done(next)));
+      if (next === table.seat) {   // 其他人都 Pass 了：這一輪結束，由他重新先出；他已經出完的話，由下一家先出
+        while (done(next)) next = (next + 1) % 4;
         table = null;
         for (const s of seats) s.passed = false;
       }
       beginTurn(next);
     }
 
-    function endRound(winner) {
+    function endRound() {
       clearTimeout(turnTimer);
       phase = 'ended';
       turn = -1;
-      const delta = seats.map((s, i) => (i === winner ? 0 : -R.penalty(s.hand.length)));
-      delta[winner] = -delta.reduce((a, b) => a + b, 0);
+      finished.push([0, 1, 2, 3].find(i => !finished.includes(i)));
+      const winner = finished[0], delta = seats.map((_, i) => RANK_SCORE[finished.indexOf(i)]);
       delta.forEach((n, i) => addScore(i, n));
       result = {
         winner, winners: [winner],
-        rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: s.hand.length, hand: s.hand, delta: delta[i], total: scoreOf(i) })),
+        rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: s.hand.length, hand: s.hand, pts: finished.indexOf(i) + 1, delta: delta[i], total: scoreOf(i) })),
       };
       event('end', winner);
       broadcast();
@@ -397,7 +403,7 @@
       return {
         people: [...people.values()].map(p => ({ token: p.token, name: p.name, scores: p.scores })),
         seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed, botScore: s.botScore })),
-        kind, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, result, evN: ev.n,
+        kind, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
       };
     }
     function load(d) {
@@ -405,6 +411,8 @@
       d.seats.forEach((s, i) => Object.assign(seats[i], { person: people.get(s.token) || null, bot: s.bot, hand: s.hand, passed: s.passed, botScore: s.botScore }));
       host = people.get(d.host) || null;
       kind = d.kind || 'bigtwo';
+      finished = d.finished || [];
+      if (!d.finished) for (const p of people.values()) delete p.scores.bigtwo;   // 舊版是扣分制，和名次分不能加在一起
       g = d.g || null;
       ({ phase, round, turn, turnId, table, shown, mustClub3, result } = d);
       ev = { n: d.evN };

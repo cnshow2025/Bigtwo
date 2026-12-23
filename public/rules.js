@@ -108,7 +108,7 @@
     if (!legal.length) return { plays: [], pass: true };
     const cost = makeCost();
     const counts = cards => { const c = new Array(13).fill(0); for (const x of cards) c[rank(x)]++; return c; };
-    const least = Math.min(...others);
+    const least = Math.min(...others.filter(n => n > 0));   // 0 張是已經出完的人
     const now = cost(counts(hand));
     const maxCard = Math.max(...hand);
     for (const p of legal) {
@@ -148,7 +148,8 @@
     const consider = used => {
       const taken = new Set(used.flatMap(p => p.cards));
       const l = loose(hand.filter(c => !taken.has(c)).sort((a, b) => a - b));
-      const cost = l.cost + used.reduce((n, p) => n + p.price, 0);
+      // 先比手數（權重遠大於其他），手數一樣才比哪種拆法留下的牌比較大
+      const cost = (l.groups.length + used.length) * 100 + l.cost + used.reduce((n, p) => n + p.price, 0);
       if (!best || cost < best.cost - 1e-9) best = { cost, used, groups: l.groups };
     };
     consider([]);
@@ -164,8 +165,5 @@
     return [...five, ...pairs, ...singles];
   }
 
-  // 輸家扣分：每張 1 分，10 張以上兩倍，13 張三倍
-  const penalty = n => n * (n >= 13 ? 3 : n >= 10 ? 2 : 1);
-
-  return { RANKS, SUITS, TYPE_NAME, CLUB3, rank, suit, classify, beats, legalPlays, advise, arrange, penalty };
+  return { RANKS, SUITS, TYPE_NAME, CLUB3, rank, suit, classify, beats, legalPlays, advise, arrange };
 });

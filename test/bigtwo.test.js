@@ -1,0 +1,50 @@
+// 大老二打到分出名次：直接用核心跑，指定手牌檢查「出完後由下一家先出」
+const test = require('node:test');
+const assert = require('node:assert');
+const R = require('../public/rules.js');
+const { createGame } = require('../public/engine.js');
+const c = s => R.RANKS.indexOf(s.slice(1)) * 4 + 'CDHS'.indexOf(s[0]);
+const cs = s => s.split(' ').map(c);
+
+function setup(hands, turn) {
+  const token = i => 'token-000' + i, S = [], links = [];
+  const game = createGame({
+    config: { TURN_TIME: 60000 },
+    saved: {
+      people: hands.map((_, i) => ({ token: token(i), name: 'P' + i, scores: { bigtwo: i } })), host: token(0), kind: 'bigtwo', g: null,
+      seats: hands.map((h, i) => ({ token: token(i), bot: false, hand: cs(h).sort((a, b) => a - b), passed: false, botScore: 0 })),
+      phase: 'playing', round: 1, turn, turnId: 1, table: null, shown: null, mustClub3: false, finished: [], result: null, evN: 1,
+    },
+  });
+  hands.forEach((_, i) => {
+    links[i] = game.attach({ send: m => { if (m.t === 'state') S[i] = JSON.parse(JSON.stringify(m)); }, isOpen: () => true, close() {} });
+    links[i].message({ t: 'join', token: token(i), name: 'P' + i });
+  });
+  return { S, stop: game.stop, play: (i, s) => links[i].message({ t: 'play', cards: cs(s), turnId: S[i].turnId }), pass: i => links[i].message({ t: 'pass', turnId: S[i].turnId }), start: () => links[0].message({ t: 'start' }) };
+}
+
+test('出完牌後其他人繼續，照名次得 3、2、1、0 分', () => {
+  const { S, stop, play, pass, start } = setup(['S2', 'C3 C5', 'C4 C9', 'C6 C10 CJ'], 0);
+  play(0, 'S2');
+  assert.deepEqual([S[1].phase, S[1].finished, S[1].turn], ['playing', [0], 1]);
+  pass(1); pass(2);
+  assert.equal(S[0].turn, 3);
+  pass(3);   // 沒有人壓：出完的人的下一家先出，牌型不限
+  assert.deepEqual([S[0].turn, S[0].table, S[0].seats.some(s => s.passed)], [1, null, false]);
+  play(1, 'C3'); play(2, 'C4');
+  assert.equal(S[0].turn, 3);
+  play(3, 'C6');
+  assert.equal(S[0].turn, 1, '跳過已經出完的人');
+  pass(1); play(2, 'C9');
+  assert.deepEqual(S[0].finished, [0, 2]);
+  assert.equal(S[0].turn, 3);
+  play(3, 'C10');   // 有人壓，照常進行；1 號已經 Pass，輪回 3 號
+  assert.deepEqual([S[0].turn, S[0].table], [3, null]);
+  play(3, 'CJ');
+  const r = S[0].result;
+  assert.equal(S[0].phase, 'ended');
+  assert.deepEqual(r.rows.map(x => [x.pts, x.delta, x.total]), [[1, 3, 3], [4, 0, 1], [2, 2, 4], [3, 1, 4]]);
+  start();
+  assert.deepEqual([S[0].phase, S[0].finished, S[0].hand.length], ['playing', [], 13]);
+  stop();
+});

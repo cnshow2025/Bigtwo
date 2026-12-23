@@ -50,10 +50,6 @@ test('鐵支和同花順可以壓任何牌型', () => {
   assert(beats('S4 H4 D4 C4 S3', 'S3 H3 D3 C3 S2'));
 });
 
-test('計分', () => {
-  assert.deepEqual([1, 9, 10, 12, 13].map(R.penalty), [1, 9, 20, 24, 39]);
-});
-
 test('第一手一定含梅花 3；沒牌可壓時建議 Pass', () => {
   const hand = 'C3 D3 S5 H6 D7 C9 S9 H10 SJ CQ SK DA S2'.split(' ').map(c);
   const a = R.advise(hand, null, R.CLUB3, [13, 13, 13]);
@@ -105,10 +101,10 @@ test('最佳排法：牌不多不少，拆成最少手數', () => {
     return go(hand, 2);
   };
   let slow = 0;
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 1500; i++) {
     const d = Array.from({ length: 52 }, (_, k) => k);
     for (let k = 51; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [d[k], d[j]] = [d[j], d[k]]; }
-    const hand = d.slice(0, 1 + (i % 13));
+    const hand = d.slice(0, i % 3 ? 13 : 1 + (i % 13));
     const t0 = performance.now(), g = R.arrange(hand);
     slow = Math.max(slow, performance.now() - t0);
     assert.deepEqual(g.flat().sort((a, b) => a - b), hand.slice().sort((a, b) => a - b));

@@ -88,12 +88,18 @@ test('四人連線整套流程', async t => {
   await until(() => c.s.you === 2 && c.s.hand.length && c.s.hand.every(x => left.includes(x)), '丙拿回原本的牌');
 
   // 打完
+  let sawOut = false;
+  a.ws.on('message', () => { const s = a.s; if (s.phase === 'playing' && s.finished.length) { sawOut = true; assert(!s.finished.includes(s.turn), '出完的人不會再輪到'); } });
   for (const x of four) { x.auto = true; if (x.s.turn === x.s.you) x.move(); }
   await until(() => a.s.phase === 'ended', '打完一局', 20000);
   const rows = a.s.result.rows;
-  assert.equal(rows.reduce((n, r) => n + r.delta, 0), 0);
-  assert.equal(rows[a.s.result.winner].left, 0);
-  for (const r of rows) if (r.seat !== a.s.result.winner) assert.equal(r.delta, -R.penalty(r.left));
+  assert.deepEqual(rows.map(r => r.pts).sort(), [1, 2, 3, 4]);
+  for (const r of rows) {
+    assert.equal(r.delta, 4 - r.pts, '3、2、1、0 分');
+    assert.equal(r.left > 0, r.pts === 4, '只有第四名還有牌');
+  }
+  assert.equal(rows[a.s.result.winner].pts, 1);
+  assert(sawOut, '有人出完後繼續打');
 
   // 有人離開很久，下一局由候補的人坐下
   b.ws.terminate();

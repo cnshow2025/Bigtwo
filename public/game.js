@@ -114,6 +114,7 @@
     if (ev.kind === 'play') {
       const bomb = ev.type === 'four' || ev.type === 'sf';
       if (bomb) { Sfx.bomb(); toast(`${name} ${R.TYPE_NAME[ev.type]}！`); } else Sfx.play(S.shown.cards.length);
+      if (ev.place) { Sfx.win(); toast(`${ev.seat === S.you ? '你' : name} 出完了，第 ${ev.place} 名！`, 2400); }
       if (ev.left === 1) { Sfx.last(); toast(`${name} 剩最後一張！`); }
     }
     if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast('時間到，由電腦代出');
@@ -173,8 +174,10 @@
     document.querySelectorAll('[data-pos]').forEach(box => {
       const i = (base() + Number(box.dataset.pos)) % 4, s = S.seats[i];
       const wait = S.turn === i || (!!passing() && !S.g.passing.done[i]), out = kind === 'nines' ? S.g.out.indexOf(i) : -1;
+      const place = kind === 'bigtwo' && S.phase === 'playing' ? (S.finished || []).indexOf(i) + 1 : 0;   // 大老二已經出完的名次
       box.classList.toggle('turn', wait);
-      box.classList.toggle('passed', s.passed || out >= 0);
+      box.classList.toggle('passed', (s.passed && !place) || out >= 0);
+      box.classList.toggle('done', place > 0);
       const aim = aiming() && i !== S.you && out < 0;   // 九九出 5：點這個人指定他
       box.classList.toggle('aim', aim);
       box.onclick = aim ? () => playCard({ to: i }) : null;
@@ -182,7 +185,7 @@
       who.append(el('b', '', s.name));
       const now = kind === 'redten' ? `撿到 ${S.g.pts[i]} 分` : kind === 'sevens' ? `蓋 ${S.g.covered[i]} 張` : out >= 0 ? `第 ${4 - out} 名出局` : kind === 'nines' ? (aim ? '點我指定' : `${s.score} 分`) :
         passing() ? (S.g.passing.done[i] ? '選好了' : '選牌中') : kind === 'hearts' ? `吃 ${S.g.pts[i]} 分` : `${s.bot ? '電腦 · ' : ''}${s.score} 分`;
-      who.append(el('small', '', s.passed ? 'Pass' : !s.online ? (kind === 'bigtwo' ? '離線，電腦代打' : '離線代打') : now));
+      who.append(el('small', '', place ? `第 ${place} 名` : s.passed ? 'Pass' : !s.online ? (kind === 'bigtwo' ? '離線，電腦代打' : '離線代打') : now));
       const kids = [who];
       if (i !== S.you) {
         const n = el('div', 'count' + (kind === 'bigtwo' && s.count <= 2 && s.count > 0 ? ' low' : ''), s.count);
@@ -396,6 +399,8 @@
         else if (!S.table) text = '你先出，牌型不限';
         else text = getHints().plays.length ? `輪到你，壓${on}` : `沒有牌能壓${on}，請按 Pass`;
       } else text = on ? `${on}，輪到 ${name}` : `${name} 先出`;
+      const place = (S.finished || []).indexOf(S.you) + 1;
+      if (place) text = `你是第 ${place} 名。${text}`;
       if (S.you < 0) text += '（旁觀中，下一局有電腦或空位就能加入）';
     }
     msg.textContent = text;
@@ -594,14 +599,14 @@
     if (S.phase !== 'ended') return;
     const r = S.result, sign = n => (n > 0 ? '+' : '') + n;
     const wins = r.winners || [r.winner];
-    $('endTitle').textContent = wins.length === 1 && wins[0] === S.you ? '你贏了！' : `${wins.map(i => (i === S.you ? '你' : r.rows[i].name)).join('、')} 贏了這局`;
+    $('endTitle').textContent = wins.length === 1 && wins[0] === S.you ? '你贏了！' : kind === 'bigtwo' && S.you >= 0 ? `你是第 ${r.rows[S.you].pts} 名` : `${wins.map(i => (i === S.you ? '你' : r.rows[i].name)).join('、')} 贏了這局`;
     $('endRows').replaceChildren(...r.rows.slice().sort((a, b) => b.delta - a.delta).map(x => {
       const row = el('div', 'erow' + (wins.includes(x.seat) ? ' win' : '')), cards = el('div', 'left-cards');
       if (kind === 'redten') cards.append(el('b', '', `${x.pts} 分　`));
       else if (kind === 'nines') cards.textContent = x.pts === 1 ? '留到最後' : `第 ${x.pts} 名`;
       else if (kind === 'hearts') cards.textContent = r.moon === x.seat ? '全部吃到！' : x.hand.length ? '吃到 ' : '沒有吃到分數';
       else if (kind === 'sevens') cards.textContent = x.hand.length ? '蓋了 ' : '沒有蓋牌';
-      else if (!x.left) cards.textContent = '出完了';
+      else cards.textContent = `第 ${x.pts} 名${x.left ? '，剩 ' : ''}`;
       for (const c of x.hand) cards.append(el(R.suit(c) === 1 || R.suit(c) === 2 ? 'i' : 'span', '', R.SUITS[R.suit(c)] + '\uFE0E' + R.RANKS[R.rank(c)]), ' ');
       row.append(el('b', '', x.name + (x.seat === S.you ? '（你）' : '')), cards, el('div', 'delta', sign(x.delta)), el('div', 'total', `共 ${x.total}`));
       return row;
