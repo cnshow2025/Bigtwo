@@ -126,8 +126,46 @@
     return { plays: legal, pass: !!table && legal[0].score > now + slack };
   }
 
+  // 最佳排法：把手牌拆成最省手數的組合，同樣手數時把大牌留在外面單獨用
+  // 回傳一組一組的牌：五張的在前，再來對子、單張，各自由小到大
+  function arrange(hand) {
+    const price = p => ({ sf: 0.1, four: 0.15, full: 0.85 - p.key * 0.04, straight: 0.95 - p.key * 0.0075 }[p.type]);
+    const fives = legalPlays(hand, null, null).filter(p => p.cards.length === 5);
+    const bits = cards => { let lo = 0, hi = 0; for (const c of cards) if (c < 26) lo |= 1 << c; else hi |= 1 << (c - 26); return [lo, hi]; };
+    for (const p of fives) { p.price = price(p); p.bits = bits(p.cards); }
+    // 剩下的牌拆成對子和單張；三張同點數時，最小的兩張成對，大的留單張
+    const loose = rest => {
+      const groups = [];
+      let cost = 0;
+      for (let r = 0; r < 13; r++) {
+        const same = rest.filter(c => rank(c) === r);
+        while (same.length >= 2) { const two = same.splice(0, 2); groups.push(two); cost += 1.05 - two[1] * 0.01125; }
+        if (same.length) { groups.push(same); cost += 1.1 - same[0] * 0.01375; }
+      }
+      return { groups, cost };
+    };
+    let best = null;
+    const consider = used => {
+      const taken = new Set(used.flatMap(p => p.cards));
+      const l = loose(hand.filter(c => !taken.has(c)).sort((a, b) => a - b));
+      const cost = l.cost + used.reduce((n, p) => n + p.price, 0);
+      if (!best || cost < best.cost - 1e-9) best = { cost, used, groups: l.groups };
+    };
+    consider([]);
+    fives.forEach((a, i) => {
+      consider([a]);
+      if (hand.length >= 10) for (let j = i + 1; j < fives.length; j++) {
+        const b = fives[j];
+        if (!(a.bits[0] & b.bits[0]) && !(a.bits[1] & b.bits[1])) consider([a, b]);
+      }
+    });
+    const five = best.used.sort((a, b) => (beats(a, b) ? 1 : beats(b, a) ? -1 : a.type < b.type ? 1 : -1)).map(p => p.cards);
+    const pairs = best.groups.filter(x => x.length === 2), singles = best.groups.filter(x => x.length === 1);
+    return [...five, ...pairs, ...singles];
+  }
+
   // 輸家扣分：每張 1 分，10 張以上兩倍，13 張三倍
   const penalty = n => n * (n >= 13 ? 3 : n >= 10 ? 2 : 1);
 
-  return { RANKS, SUITS, TYPE_NAME, CLUB3, rank, suit, classify, beats, legalPlays, advise, penalty };
+  return { RANKS, SUITS, TYPE_NAME, CLUB3, rank, suit, classify, beats, legalPlays, advise, arrange, penalty };
 });

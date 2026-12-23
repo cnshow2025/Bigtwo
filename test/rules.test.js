@@ -89,3 +89,31 @@ test('電腦自己對打', () => {
   console.log(`電腦對三個簡單對手勝率 ${(win / N * 100).toFixed(0)}%（平均水準是 25%）`);
   assert(win / N > 0.32);
 });
+
+test('最佳排法：牌不多不少，拆成最少手數', () => {
+  const show = s => R.arrange(cs(s)).map(g => g.map(x => 'CDHS'[x & 3] + R.RANKS[x >> 2]).join(' '));
+  function cs(s) { return s.split(' ').map(c); }
+  assert.deepEqual(show('C3 D4 H5 S6 C7 D9 H9 S9 CJ DJ HK SA S2'), ['C3 D4 H5 S6 C7', 'D9 H9 S9 CJ DJ', 'HK', 'SA', 'S2']);
+  assert.deepEqual(show('S5 S6 S7 S8 S9 C4 D4 H4 S4 C3 HK DK C2'), ['C3 C4 D4 H4 S4'.split(' ').slice(1).join(' ') + ' C3', 'S5 S6 S7 S8 S9', 'DK HK', 'C2']);
+  assert.deepEqual(show('C3'), ['C3']);
+  assert.deepEqual(R.arrange([]), []);
+  // 和「試過所有拆法」的最少手數比對
+  const least = hand => {
+    const f = R.legalPlays(hand, null, null).filter(p => p.cards.length === 5);
+    const loose = h => { const n = {}; h.forEach(x => { n[x >> 2] = (n[x >> 2] || 0) + 1; }); return Object.values(n).reduce((a, k) => a + Math.ceil(k / 2), 0); };
+    const go = (h, d) => Math.min(loose(h), ...(d && h.length >= 5 ? f.filter(p => p.cards.every(x => h.includes(x))).map(p => 1 + go(h.filter(x => !p.cards.includes(x)), d - 1)) : []));
+    return go(hand, 2);
+  };
+  let slow = 0;
+  for (let i = 0; i < 300; i++) {
+    const d = Array.from({ length: 52 }, (_, k) => k);
+    for (let k = 51; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [d[k], d[j]] = [d[j], d[k]]; }
+    const hand = d.slice(0, 1 + (i % 13));
+    const t0 = performance.now(), g = R.arrange(hand);
+    slow = Math.max(slow, performance.now() - t0);
+    assert.deepEqual(g.flat().sort((a, b) => a - b), hand.slice().sort((a, b) => a - b));
+    assert(g.every(x => R.classify(x)));
+    assert.equal(g.length, least(hand), hand.join());
+  }
+  console.log(`最佳排法最久 ${slow.toFixed(0)} 毫秒`);
+});

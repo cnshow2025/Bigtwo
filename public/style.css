@@ -212,6 +212,10 @@ dialog ul { margin: 0; padding-left: 20px; }
   #actions { gap: 8px; }
   #actions button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 15px; }
   #actions #passBtn, #actions #playBtn { flex-grow: 1.5; height: 66px; font-size: 22px; }
+  /* 大老二按鈕比較多，直拿時分兩排 */
+  #game[data-kind=bigtwo] #actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #game[data-kind=bigtwo] #actions button { grid-column: span 2; }
+  #game[data-kind=bigtwo] #actions #passBtn, #game[data-kind=bigtwo] #actions #playBtn { grid-column: span 3; }
   .erow { grid-template-columns: minmax(0, 5em) 1fr 2.6em; } .erow .total { grid-column: 2 / 4; margin-top: -8px; }
 }
 @media (orientation: portrait) { .left, .right { margin: 0; align-self: start; } }
@@ -222,6 +226,13 @@ dialog ul { margin: 0; padding-left: 20px; }
   #menuDlg .col { grid-template-columns: 1fr 1fr; }
 }
 @media (orientation: landscape) and (max-width: 700px) { #picks { gap: 6px; } .pick b { font-size: 17px; } .pick small { font-size: 12px; } .fan i { width: 32px; height: 50px; margin: 0 -4px; font-size: 16px; padding-left: 3px; } .fan { height: 56px; } }
+/* 橫拿但不夠寬：大老二五個按鈕要排得下 */
+@media (orientation: landscape) and (max-width: 740px) {
+  #game[data-kind=bigtwo] #actions { gap: 6px; }
+  #game[data-kind=bigtwo] #actions button { padding: 0 8px; font-size: 14px; }
+  #game[data-kind=bigtwo] #actions #passBtn { min-width: 84px; font-size: 20px; } #game[data-kind=bigtwo] #actions #playBtn { min-width: 104px; font-size: 21px; }
+  #game[data-kind=bigtwo] #bar { gap: 6px; }
+}
 /* 橫拿時瀏覽器網址列會吃掉高度，改用更緊湊的排法 */
 @media (orientation: landscape) and (max-height: 370px) {
   :root { --ch: clamp(78px, 28dvh, 104px); }

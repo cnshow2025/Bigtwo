@@ -372,6 +372,7 @@
   function drawActions() {
     const big = kind === 'bigtwo';
     const two = kind === 'nines' && myTurn() && selected.size === 1 && N.twoWay([...selected][0]) ? (N.val([...selected][0]) === 10 ? 10 : 20) : 0;
+    $('bestBtn').hidden = !big;
     $('passBtn').hidden = !big && kind !== 'sevens' && !two;
     $('passBtn').textContent = big ? 'Pass' : two ? `減 ${two}` : '蓋牌';
     $('playBtn').textContent = two ? `加 ${two}` : picking() ? '傳牌' : '出牌';
@@ -556,6 +557,14 @@
     }
     drawHand();
     drawActions();
+  };
+  $('bestBtn').onclick = () => {
+    const groups = R.arrange(S.hand), n = {};
+    if (!groups.length) return;
+    setOrder(groups.flat());
+    for (const x of groups) { const t = R.TYPE_NAME[R.classify(x).type]; n[t] = (n[t] || 0) + 1; }
+    drawHand();
+    toast(`共 ${groups.length} 手：${Object.entries(n).map(([t, k]) => (k > 1 ? `${t} ${k}` : t)).join('、')}`, 2600);
   };
   $('sortBtn').onclick = () => { bySuit = !bySuit; setOrder(null); store.set('sort', bySuit ? 'suit' : 'rank'); drawHand(); };
   function playCard(opt) {
