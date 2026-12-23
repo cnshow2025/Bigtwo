@@ -81,8 +81,9 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #bar { grid-area: bar; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .me { height: 44px; flex: 0 1 auto; padding: 0 10px 3px; }
 .me .who { line-height: 1.12; }
-#actions { display: flex; gap: 8px; }
-#playBtn { min-width: 92px; }
+#actions { display: flex; align-items: center; gap: 10px; }
+#passBtn, #playBtn { height: 58px; font-size: 22px; border-radius: 14px; }
+#passBtn { min-width: 112px; } #playBtn { min-width: 136px; }
 
 /* 手牌：張數多時自動重疊，最後一張永遠完整 */
 #hand { grid-area: hand; display: flex; justify-content: center; height: calc(var(--ch) + 16px); padding-top: 16px; touch-action: none; }
@@ -139,7 +140,9 @@ dialog ul { margin: 0; padding-left: 20px; }
   #game { grid-template: "top top" auto "left right" auto "center center" minmax(0, 1fr) "bar bar" auto "hand hand" auto / 1fr 1fr; gap: 10px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .left { justify-self: start; } .right { justify-self: end; } .left, .right { width: 46%; min-width: 130px; }
   #bar { flex-direction: column; align-items: stretch; } .me { align-self: center; }
-  #actions button { flex: 1; padding: 0 6px; }
+  #actions { gap: 8px; }
+  #actions button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 15px; }
+  #actions #passBtn, #actions #playBtn { flex-grow: 1.5; height: 66px; font-size: 22px; }
   .erow { grid-template-columns: minmax(0, 5em) 1fr 2.6em; } .erow .total { grid-column: 2 / 4; margin-top: -8px; }
 }
 @media (orientation: portrait) { .left, .right { margin: 0; align-self: start; } }
@@ -149,7 +152,9 @@ dialog ul { margin: 0; padding-left: 20px; }
 }
 /* 橫拿時瀏覽器網址列會吃掉高度，改用更緊湊的排法 */
 @media (orientation: landscape) and (max-height: 370px) {
+  :root { --ch: clamp(78px, 28dvh, 104px); }
   #game { row-gap: 3px; }
+  #passBtn, #playBtn { height: 54px; }
   .top { padding: 0 10px 3px; } .top .who { line-height: 1.12; } .count { height: 34px; }
   .left, .right { flex-direction: row; padding: 5px 6px 7px; gap: 6px; }
   .left .who, .right .who { text-align: left; }
