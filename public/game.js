@@ -328,6 +328,10 @@
   }
 
   // ===== 傷心小棧：四家出的牌放在各自的方向 =====
+  function fitCross() {
+    const ch = $('hand').clientHeight - 16, room = $('center').clientHeight - $('msg').offsetHeight - 8;
+    $('played').style.setProperty('--s', Math.max(0.42, Math.min(0.95, room / 2 / ch - 0.02)).toFixed(2));
+  }
   function drawHearts(fresh) {
     stepTimers.forEach(clearTimeout);
     stepTimers = [];
@@ -342,8 +346,7 @@
         if (pop && i === cards.length - 1) c.classList.add('new');
         return c;
       }));
-      const ch = $('hand').clientHeight - 16, room = $('center').clientHeight - $('msg').offsetHeight - 8;
-      box.style.setProperty('--s', Math.max(0.42, Math.min(0.95, room / 2 / ch - 0.02)).toFixed(2));
+      fitCross();
     };
     // 一輪剛結束：先讓大家看清楚是誰吃的，再收走
     if (fresh && lastTrick && !trick.length && ['trick', 'end'].includes(S.ev.kind)) {
@@ -654,7 +657,12 @@
       $('rulesDlg').showModal();
     };
   });
-  addEventListener('resize', () => { if (S && S.phase !== 'lobby' && kind === 'redten' && !step) layTable(S.g.table, S.g.stock); if (S && S.phase === 'playing' && kind === 'hearts' && !step) drawHearts(false); });
+  // 轉手機或視窗大小改變：桌上的牌重新算大小（正在播出牌動畫時也要）
+  addEventListener('resize', () => {
+    if (!S || S.phase === 'lobby') return;
+    if (kind === 'redten') fitCards($('played'), $('played').children.length);
+    if (kind === 'hearts') fitCross();
+  });
   document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 
   const canFull = !!document.documentElement.requestFullscreen;
@@ -662,7 +670,6 @@
   async function goFull() {
     try {
       await document.documentElement.requestFullscreen();
-      await screen.orientation.lock('landscape');
     } catch { /* 有些手機不允許，就照原本的畫面玩 */ }
   }
   $('fullBtn').hidden = !canFull || installed;
