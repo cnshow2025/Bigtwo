@@ -2,13 +2,16 @@
 //   lan   Termux 區域網路版，用 WebSocket 連伺服器
 //   host  房主：牌局核心就在這支手機裡跑；有房號時，朋友用 WebRTC（PeerJS）連進來
 //   guest 朋友：用房號連到房主的手機
-// cb：{ message(訊息), status(文字 或 null), room(房號, 是否連上配對服務), end(原因) }
+// cb：{ message(訊息), status(文字 或 null), room(房號或 null, 是否連上配對服務, 是否 1~9 都有人用), end(原因) }
 window.Net = (() => {
   const PREFIX = 'cnshow-bigtwo-';
   const BEAT = 4000, LOST = 13000;   // 每 4 秒互相報到，13 秒沒消息就當作斷線
   const SAVE_KEY = 'bigtwo.save', SAVE_TTL = 6 * 3600e3;
   const peerOptions = () => ({ debug: 0, ...(window.BIGTWO.peer || {}) });
-  const newRoom = () => String(10000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90000));
+  // 房號只有一位數，好記好講：從 1 開始找，有人在用就換下一個，到 9 再繞回 1
+  const ROOM = /^[1-9]$/;
+  const nextRoom = r => String((Number(r) % 9) + 1);
+  const GHOST = 75000;   // App 被關掉後，配對服務最久要一分鐘左右才會放開舊的房號
 
   function lan(joinMsg, cb) {
     let ws, closed = false;
@@ -37,17 +40,22 @@ window.Net = (() => {
 
   // online：要不要讓朋友連進來；saved：接著上次的牌局打
   function host(joinMsg, cb, { online, saved, kind }) {
-    let room = online ? (saved && saved.room) || newRoom() : null;
-    let stopped = false, peer = null, everOpen = false;
+    const back = online && saved && ROOM.test(saved.room) ? saved.room : null;   // 回到上次的房間
+    let room = online ? back || '1' : null;
+    let stopped = false, peer = null, everOpen = false, taken = 0;
+    const began = Date.now();
+    // 還沒拿到之前房號可能會換，先不要給別人看
+    const known = () => (everOpen || back ? room : null);
     const guests = new Set();
+    function store() {
+      if (stopped) return;
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ at: Date.now(), room: known(), online, game: game.save() })); } catch {}
+    }
     const game = window.Engine.createGame({
       config: window.BIGTWO.config,
       saved: saved && saved.game,
       kind,
-      onChange() {
-        if (stopped) return;
-        try { localStorage.setItem(SAVE_KEY, JSON.stringify({ at: Date.now(), room, game: game.save() })); } catch {}
-      },
+      onChange: store,
     });
 
     // 房主自己：不經過網路，但一樣只拿到自己的那份資料
@@ -87,18 +95,20 @@ window.Net = (() => {
     function openPeer() {
       if (stopped) return;
       const p = peer = new window.Peer(PREFIX + room, peerOptions());
-      p.on('open', () => { everOpen = true; cb.room(room, true); });
+      p.on('open', () => { everOpen = true; taken = 0; store(); cb.room(room, true); });
       p.on('connection', accept);
       p.on('error', e => {
-        // 房號剛好有人用：換一個。接著上次打的話房號不變，等舊的連線被清掉再試
-        if (e.type === 'unavailable-id' && !everOpen && !saved) room = newRoom();
+        // 房號有人用：換下一個。接著上次打的話先等舊的連線被清掉，朋友才能用原房號回來
+        if (e.type !== 'unavailable-id' || everOpen || (back && Date.now() - began < GHOST)) return;
+        room = nextRoom(room);
+        taken++;
       });
       // 和配對服務斷線不影響已經連上的朋友，只是新的人暫時進不來
       p.on('disconnected', () => {
-        cb.room(room, false);
+        cb.room(known(), false);
         setTimeout(() => { if (!stopped && !p.destroyed && p.disconnected) p.reconnect(); }, 3000);
       });
-      p.on('close', () => { if (p === peer) { cb.room(room, false); setTimeout(openPeer, 3000); } });
+      p.on('close', () => { if (p === peer) { cb.room(known(), false, taken >= 9); setTimeout(openPeer, taken % 9 ? 150 : 3000); } });
     }
 
     let lastBeat = Date.now();
@@ -108,7 +118,7 @@ window.Net = (() => {
       for (const g of [...guests]) { if (slept) g.last = now; else if (now - g.last > LOST) drop(g); }
     }, BEAT);
 
-    cb.room(room, false);
+    cb.room(known(), false);
     me.message(joinMsg);
     if (online) openPeer();
     return {
@@ -183,5 +193,5 @@ window.Net = (() => {
     return { send: m => { if (conn && conn.open) conn.send(m); }, leave };
   }
 
-  return { lan, host, guest, savedGame };
+  return { lan, host, guest, savedGame, ROOM };
 })();

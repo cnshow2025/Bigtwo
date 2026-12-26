@@ -57,12 +57,20 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #kindTabs button { border: 0; border-radius: 0; background: var(--cloth); font-size: 18px; }
 #kindTabs button[aria-pressed=true] { background: var(--gold); color: #2a1c00; }
 
-#lobbySeats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: min(640px, 100%); }
+#lobbySeats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(420px, 100%); }
 .lseat { height: 84px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--cloth); }
 .lseat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
 .lseat small { color: var(--muted); font-weight: 400; }
 .lseat.mine { border: 2px solid var(--gold); }
 .lseat.empty { border-style: dashed; background: none; }
+/* 橫拿：左邊是桌子，右邊是房號和按鈕 */
+@media (orientation: landscape) {
+  #lobby:not([hidden]) { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 340px); justify-content: center; align-content: safe center; align-items: center; gap: 8px 24px; }
+  #lobbyTitle, #kindTabs { grid-column: 1 / -1; justify-self: center; }
+  #lobbySeats { grid-column: 1; grid-row: 2 / 5; }
+  #roomLine, #lobbyNote, #lobby > .row { grid-column: 2; }
+  #roomLine { text-align: center; }
+}
 
 /* ===== 牌桌 ===== */
 #game {
@@ -202,7 +210,6 @@ dialog ul { margin: 0; padding-left: 20px; }
 /* 直拿手機也能玩 */
 @media (orientation: portrait) {
   :root { --cw: clamp(58px, 18vw, 96px); --ch: calc(var(--cw) / .7); }
-  #lobbySeats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #picks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pick { grid-column: span 2; } .pick:nth-child(n+4) { grid-column: span 3; }
   #kindTabs { flex-wrap: wrap; justify-content: center; } #kindTabs button { padding: 0 12px; font-size: 16px; }
   .pick { padding: 14px 2px 10px; } .pick b { font-size: 19px; } .fan i { width: 36px; margin: 0 -5px; }

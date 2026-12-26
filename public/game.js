@@ -23,7 +23,7 @@
   const LAN = !!window.BIGTWO.lan;
   document.querySelectorAll(LAN ? '[data-web]' : '[data-lan]').forEach(e => e.remove());
 
-  let net = null, mode = null, room = null, roomOnline = false, S = null, deadline = 0;
+  let net = null, mode = null, room = null, roomOnline = false, roomFull = false, S = null, deadline = 0;
   let kind = 'bigtwo';               // 首頁選的遊戲；進房間後以房主的為準
   const selected = new Set();
   let bySuit = store.get('sort') === 'suit';
@@ -46,7 +46,7 @@
       if (text) toast(text, 1e9); else if ($('toast').dataset.lost) $('toast').hidden = true;
       $('toast').dataset.lost = text ? '1' : '';
     },
-    room(r, on) { room = r; roomOnline = on; if (S && S.phase === 'lobby') drawLobby(); },
+    room(r, on, full) { room = r; roomOnline = on; roomFull = !!full; if (S && S.phase === 'lobby') drawLobby(); },
     end(why) { backToStart(); toast(why, 5000); },
   };
   let lostText = null;
@@ -134,7 +134,9 @@
       b.onclick = () => sendMsg({ t: 'game', kind: k });
       return b;
     }));
-    $('lobbySeats').replaceChildren(...S.seats.map((s, i) => {
+    // 2×2 像真的圍一張桌子：出牌順序沿著桌子逆時針繞一圈，斜對面就是對家
+    $('lobbySeats').replaceChildren(...[3, 2, 0, 1].map(i => {
+      const s = S.seats[i];
       const b = el('button', 'lseat' + (s.taken ? '' : ' empty') + (i === S.you ? ' mine' : ''));
       b.append(el('b', '', s.taken ? s.name : '空位'));
       const info = !s.taken ? (S.you < 0 ? '點這裡坐下' : '電腦補位') : !s.online ? '離線' : [i === S.hostSeat && '房主', i === S.you && '你', `${s.score} 分`].filter(Boolean).join(' · ');
@@ -148,8 +150,10 @@
       (S.waiting.length ? ` 候補：${S.waiting.join('、')}` : '');
     $('startBtn').hidden = $('resetBtn').hidden = !S.isHost;
     $('inviteBtn').hidden = mode === 'solo';
-    $('roomLine').hidden = !room;
+    $('inviteBtn').disabled = !LAN && !room;
+    $('roomLine').hidden = !room && mode !== 'host';
     if (room) $('roomLine').replaceChildren('房號', el('b', '', room), mode === 'host' && !roomOnline ? '正在連線，要能上網朋友才進得來' : '');
+    else $('roomLine').textContent = roomFull ? '1 到 9 號房都有人用，等有空的…' : '正在取得房號，要能上網…';
   }
 
   // ===== 牌桌 =====
@@ -763,7 +767,7 @@
     if (invited) { showJoin(true); return; }
     const save = window.Net.savedGame();
     $('resumeBtn').hidden = !save;
-    if (save) $('resumeBtn').textContent = save.room ? `回到房間 ${save.room}` : `接著上次的${KIND[save.game.kind || 'bigtwo']}`;
+    if (save) $('resumeBtn').textContent = save.room ? `回到房間 ${save.room}` : save.online ? '回到剛才的房間' : `接著上次的${KIND[save.game.kind || 'bigtwo']}`;
     show('home');
   }
   function showJoin(byCode) {
@@ -792,11 +796,11 @@
     if (session.get() && store.get('name')) enter('lan');
   } else {
     const q = new URLSearchParams(location.search).get('room');
-    if (/^\d{5}$/.test(q || '')) {
+    if (window.Net.ROOM.test(q || '')) {
       invited = q;
       history.replaceState(null, '', location.pathname);
     }
-    $('roomInput').value = invited || store.get('room') || '';
+    $('roomInput').value = invited || (window.Net.ROOM.test(store.get('room')) ? store.get('room') : '');
     document.querySelectorAll('.pick').forEach(b => { b.onclick = () => { kind = b.dataset.kind; showJoin(false); }; });
     $('codeBtn').onclick = () => showJoin(true);
     $('backBtn').onclick = () => { if (net) backToStart(); invited = null; showStart(); };
@@ -804,12 +808,12 @@
       e.preventDefault();
       if ($('guestBtns').hidden) { $('hostBtn').click(); return; }   // 在名字欄按 Enter
       const r = $('roomInput').value.trim();
-      if (!/^\d{5}$/.test(r)) { toast('請輸入 5 位數房號'); $('roomInput').focus(); return; }
+      if (!window.Net.ROOM.test(r)) { toast('房號是 1 到 9 的一個數字'); $('roomInput').focus(); return; }
       if (takeName()) { invited = null; enter('guest', r); }
     };
     $('soloBtn').onclick = () => { if (takeName()) { enter('solo'); sendMsg({ t: 'start' }); } };
     $('hostBtn').onclick = () => { if (takeName()) enter('host'); };
-    const resume = () => { const s = window.Net.savedGame(); if (s) enter(s.room ? 'host' : 'solo', s); };
+    const resume = () => { const s = window.Net.savedGame(); if (s) enter(s.room || s.online ? 'host' : 'solo', s); };
     $('resumeBtn').onclick = () => { if (store.get('name')) resume(); };
     document.querySelectorAll('.leaveBtn').forEach(b => {
       b.onclick = () => {
@@ -822,7 +826,7 @@
     showStart();
     // 同一個分頁重新整理：直接回到剛才的牌局
     const was = session.get();
-    if (was && !invited && store.get('name')) { if (was.mode === 'guest') enter('guest', was.room); else resume(); }
+    if (was && !invited && store.get('name')) { if (was.mode !== 'guest') resume(); else if (window.Net.ROOM.test(was.room)) enter('guest', was.room); }
 
     // 安裝成 App
     let prompt = null;
