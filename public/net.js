@@ -2,7 +2,7 @@
 //   lan   Termux 區域網路版，用 WebSocket 連伺服器
 //   host  房主：牌局核心就在這支手機裡跑；有房號時，朋友用 WebRTC（PeerJS）連進來
 //   guest 朋友：用房號連到房主的手機
-// cb：{ message(訊息), status(文字 或 null), room(房號或 null, 是否連上配對服務, 是否 1~9 都有人用), end(原因) }
+// cb：{ message(訊息), status(文字 或 null), room(房號或 null, 是否連上配對服務, 是否 1~9 都有人用), end(原因, 房間是不是結束了) }
 window.Net = (() => {
   const PREFIX = 'cnshow-bigtwo-';
   const BEAT = 4000, LOST = 13000;   // 每 4 秒互相報到，13 秒沒消息就當作斷線
@@ -129,7 +129,7 @@ window.Net = (() => {
         stopped = true;
         game.stop();
         clearInterval(beat);
-        if (online) dropSave();   // 單人牌局留著，下次可以接著打
+        dropSave();   // 自己按離開就清掉；App 被關掉或斷線不會走到這裡，存檔還在
         const p = peer;
         peer = null;
         if (p) setTimeout(() => p.destroy(), 400);
@@ -139,7 +139,7 @@ window.Net = (() => {
 
   function guest(joinMsg, cb, room) {
     let peer = null, conn = null, last = 0, ever = false, stopped = false, started = 0, retry = null;
-    function end(why) { if (!stopped) { leave(); cb.end(why); } }
+    function end(why, over) { if (!stopped) { leave(); cb.end(why, over); } }
     function again() {
       if (stopped || retry) return;
       conn = null;
@@ -158,7 +158,7 @@ window.Net = (() => {
           if (c !== conn) return;
           last = Date.now();
           if (m.t === 'pong') return;
-          if (m.t === 'bye') return end('房主關閉了房間');
+          if (m.t === 'bye') return end('房主關閉了房間', true);
           if (m.t === 'self') return end('這支手機就是房主，請回到原本的畫面');
           if (m.t === 'replaced') return end('已在另一個分頁開啟');
           ever = true;
@@ -194,5 +194,5 @@ window.Net = (() => {
     return { send: m => { if (conn && conn.open) conn.send(m); }, leave };
   }
 
-  return { lan, host, guest, savedGame, ROOM };
+  return { lan, host, guest, savedGame, dropSave, ROOM };
 })();

@@ -33,7 +33,7 @@
     // people：每支手機一個人，用手機裡存的 token 認人，斷線重連才能拿回原本的牌
     const people = new Map();   // token -> { token, name, conn, goneAt, scores: { 遊戲: 分數 } }
     // 座位：person 是真人；開局時沒有真人的座位由電腦坐（bot = true）
-    const newSeat = () => ({ person: null, bot: false, hand: [], passed: false, botScore: 0 });
+    const newSeat = () => ({ person: null, bot: false, hand: [], passed: false });
     const seats = [newSeat(), newSeat(), newSeat(), newSeat()];
     let host = null;            // person
     let kind = opts.kind in MODS ? opts.kind : 'bigtwo';   // 現在玩哪個遊戲
@@ -42,6 +42,8 @@
     let g = null;               // 大老二以外的遊戲，牌局資料放這裡
     let phase = 'lobby';        // lobby | playing | ended
     let round = 0;
+    let played = {};            // 這個房間每個遊戲打完幾局 { 遊戲: 局數 }
+    let botScores = [{}, {}, {}, {}];   // 每個座位的電腦累積的分數，和真人一樣每個遊戲分開
     let turn = -1;              // 輪到哪個座位
     let turnId = 0;             // 每換一手就加一，避免慢到的訊息出錯牌
     let deadline = 0;
@@ -57,8 +59,17 @@
     const anyOnline = () => [...people.values()].some(online);
     const seatOf = p => seats.findIndex(s => s.person === p);
     const nameOf = i => (seats[i].person ? seats[i].person.name : BOT_NAMES[i]);
-    const scoreOf = i => (seats[i].person ? seats[i].person.scores[kind] || 0 : seats[i].botScore);
-    const addScore = (i, n) => { const s = seats[i]; if (s.person) s.person.scores[kind] = scoreOf(i) + n; else s.botScore += n; };
+    const purse = i => (seats[i].person ? seats[i].person.scores : botScores[i]);
+    const scoreOf = i => purse(i)[kind] || 0;
+    const addScore = (i, n) => { purse(i)[kind] = scoreOf(i) + n; };
+    // 累積分數：這個房間打過的每個遊戲，誰得幾分。坐著的電腦和打過的真人（包括已經離開的）都列進來
+    const boards = p => Object.keys(MODS).filter(k => played[k]).map(k => ({
+      kind: k, played: played[k],
+      rows: [
+        ...[...people.values()].filter(x => k in x.scores).map(x => ({ name: x.name, score: x.scores[k], you: x === p })),
+        ...seats.flatMap((s, i) => (!s.person && k in botScores[i] ? [{ name: BOT_NAMES[i], score: botScores[i][k], bot: true }] : [])),
+      ],
+    }));
     const waiting = () => [...people.values()].filter(p => online(p) && seatOf(p) < 0);
 
     function send(p, msg) { if (online(p)) p.conn.send(msg); }
@@ -77,6 +88,7 @@
         turn, turnId, timeLeft: Math.max(0, deadline - Date.now()), turnTime: TURN_TIME,
         table, shown, mustClub3, finished, result, ev,
         waiting: waiting().map(w => w.name),
+        played: played[kind] || 0, boards: boards(p),
       };
     }
     function broadcast() {
@@ -99,7 +111,7 @@
         const s = seats.find(x => !x.person) ||
           seats.find(x => !online(x.person) && Date.now() - x.person.goneAt > SEAT_HOLD);
         if (!s) break;
-        s.person = p; s.bot = false; s.botScore = 0;
+        s.person = p; s.bot = false;
         changed = true;
       }
       return changed;
@@ -233,6 +245,7 @@
       const f = MODS[kind].finish(g), top = Math.max(...f.delta);
       const winners = [0, 1, 2, 3].filter(i => f.delta[i] === top);
       f.delta.forEach((n, i) => addScore(i, n));
+      played[kind] = (played[kind] || 0) + 1;
       result = {
         winner: winners[0], winners, moon: f.moon,
         rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: 0, hand: f.show[i], pts: f.pts[i], delta: f.delta[i], total: scoreOf(i) })),
@@ -308,6 +321,7 @@
       finished.push([0, 1, 2, 3].find(i => !finished.includes(i)));
       const winner = finished[0], delta = seats.map((_, i) => RANK_SCORE[finished.indexOf(i)]);
       delta.forEach((n, i) => addScore(i, n));
+      played[kind] = (played[kind] || 0) + 1;
       result = {
         winner, winners: [winner],
         rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: s.hand.length, hand: s.hand, pts: finished.indexOf(i) + 1, delta: delta[i], total: scoreOf(i) })),
@@ -322,7 +336,7 @@
       turn = -1;
       g = null;
       table = shown = result = null;
-      for (const s of seats) Object.assign(s, { bot: false, hand: [], passed: false, botScore: 0 });
+      for (const s of seats) Object.assign(s, { bot: false, hand: [], passed: false });
       tidyLobby();
       event('lobby', -1);
       broadcast();
@@ -406,7 +420,8 @@
             break;
           case 'resetScore':
             if (me !== host || phase !== 'lobby') return;
-            for (const p of people.values()) p.scores[kind] = 0;
+            for (const s of [...[...people.values()].map(p => p.scores), ...botScores]) delete s[kind];
+            delete played[kind];
             round = 0;
             broadcast();
             break;
@@ -436,13 +451,13 @@
     function save() {
       return {
         people: [...people.values()].map(p => ({ token: p.token, name: p.name, scores: p.scores })),
-        seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed, botScore: s.botScore })),
-        kind, level, gone, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
+        seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed })),
+        played, botScores, kind, level, gone, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
       };
     }
     function load(d) {
       for (const p of d.people) people.set(p.token, { token: p.token, name: p.name, scores: p.scores || { bigtwo: p.score || 0 }, conn: null, goneAt: Date.now() });   // 舊版存檔只有大老二的分數
-      d.seats.forEach((s, i) => Object.assign(seats[i], { person: people.get(s.token) || null, bot: s.bot, hand: s.hand, passed: s.passed, botScore: s.botScore }));
+      d.seats.forEach((s, i) => Object.assign(seats[i], { person: people.get(s.token) || null, bot: s.bot, hand: s.hand, passed: s.passed }));
       host = people.get(d.host) || null;
       kind = d.kind || 'bigtwo';
       level = d.level === 'master' ? 'master' : 'normal';
@@ -452,6 +467,9 @@
       g = d.g || null;
       ({ phase, round, turn, turnId, table, shown, mustClub3, result } = d);
       ev = { n: d.evN };
+      // 舊版存檔沒有累積局數，電腦的分數記在座位上
+      played = d.played || (round > (phase === 'playing' ? 1 : 0) ? { [kind]: round - (phase === 'playing' ? 1 : 0) } : {});
+      botScores = d.botScores || d.seats.map(s => (s.bot ? { [kind]: s.botScore || 0 } : {}));
     }
     if (opts.saved) load(opts.saved);
 

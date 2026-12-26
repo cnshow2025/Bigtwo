@@ -47,7 +47,7 @@
       $('toast').dataset.lost = text ? '1' : '';
     },
     room(r, on, full) { room = r; roomOnline = on; roomFull = !!full; if (S && S.phase === 'lobby') drawLobby(); },
-    end(why) { backToStart(); toast(why, 5000); },
+    end(why, over) { const last = over && S ? S.boards : []; backToStart(); if (last.length) showScores(last, '最後排名', why, '確定'); else toast(why, 5000); },
   };
   let lostText = null;
   function sendMsg(m) { if (net) net.send(m); }
@@ -82,6 +82,7 @@
       drawLobby();
     } else {
       if (fresh && m.ev.kind === 'deal') {
+        if ($('scoreDlg').open) $('scoreDlg').close();
         selected.clear();
         setOrder(null);
         if (m.kind === 'bigtwo' && !store.get('dragTip')) { store.set('dragTip', '1'); setTimeout(() => toast('按住牌左右拖動，可以自己排順序', 3500), 700); }
@@ -175,6 +176,51 @@
     else $('roomLine').textContent = roomFull ? '1 到 9 號房都有人用，等有空的…' : '正在取得房號，要能上網…';
   }
 
+  // ===== 累積分數 =====
+  // 由高到低排，同分同名次
+  function ranked(rows) {
+    return rows.slice().sort((a, b) => b.score - a.score).map(r => ({ ...r, place: 1 + rows.filter(x => x.score > r.score).length }));
+  }
+  function rankRow(r) {
+    const e = el('div', 'rank' + (r.you ? ' you' : ''));
+    e.append(el('i', '', r.place), el('b', '', r.name), el('span', '', r.score));
+    return e;
+  }
+  // 牌桌左邊：打完幾局、四個人的總分。放不下時縮成一行，點一下看全部
+  function drawBoard() {
+    const rows = ranked(S.seats.map((s, i) => ({ name: s.name, score: s.score, you: i === S.you }))), me = rows.find(r => r.you);
+    $('board').replaceChildren(
+      el('div', 'cap', `已打 ${S.played} 局`),
+      el('div', 'brief', `已打 ${S.played} 局${me && S.played ? `・第 ${me.place} 名` : ''}`),
+      ...rows.map(r => rankRow(S.played ? r : { ...r, place: '－' })));
+    fitBoard();
+  }
+  // 直拿看中間剩下的高度夠不夠放牌，橫拿看會不會碰到左家；依序試：完整、緊湊、一行、不顯示
+  const ROOM = { bigtwo: 135, redten: 170, sevens: 225, nines: 190, hearts: 190 };
+  function fitBoard() {
+    const b = $('board'), tall = matchMedia('(orientation: portrait)').matches, left = document.querySelector('.left');
+    const fits = need => (tall ? $('center').clientHeight >= need : b.getBoundingClientRect().bottom <= left.getBoundingClientRect().top - 3);
+    for (const [size, need] of [['', ROOM[kind]], ['tight', ROOM[kind]], ['mini', ROOM[kind] - 60]]) { b.className = size; if (fits(need)) return; }
+    b.className = 'none';
+  }
+  // 大廳、牌桌、離開房間時共用：這個房間打過的每個遊戲各一張排名
+  function showScores(boards, title, note, ok) {
+    $('scoreTitle').textContent = title;
+    $('scoreNote').hidden = !note;
+    $('scoreNote').textContent = note;
+    $('scoreRows').replaceChildren(...boards.map(b => {
+      const box = el('section', 'board');
+      box.append(el('h3', '', `${KIND[b.kind]}　已打 ${b.played} 局`), ...ranked(b.rows).map(r => rankRow({ ...r, name: r.name + (r.you ? '（你）' : '') })));
+      return box;
+    }));
+    $('scoreOk').textContent = ok;
+    if (!$('scoreDlg').open) $('scoreDlg').showModal();
+  }
+  $('scoreBtn').onclick = $('board').onclick = () => {
+    const now = S.boards.slice().sort((a, b) => (b.kind === S.kind) - (a.kind === S.kind));   // 現在玩的遊戲排最前面
+    showScores(now, '累積分數', now.length ? '' : '還沒有打完任何一局。', '關閉');
+  };
+
   // ===== 牌桌 =====
   function cardEl(c, tag = 'div') {
     const s = R.suit(c), e = el(tag, 'card' + (s === 1 || s === 2 ? ' red' : ''));
@@ -223,6 +269,7 @@
 
   function drawGame(fresh) {
     drawSeats();
+    drawBoard();
     if (kind === 'redten') drawRedTen(fresh);
     else if (kind === 'sevens') drawSevens(fresh);
     else if (kind === 'nines') drawNines(fresh);
@@ -639,7 +686,7 @@
     }));
     $('nextBtn').hidden = $('endLobbyBtn').hidden = !S.isHost;
     $('endWait').hidden = S.isHost;
-    for (const d of ['menuDlg', 'confirmDlg']) if ($(d).open) $(d).close();
+    for (const d of ['menuDlg', 'confirmDlg', 'scoreDlg']) if ($(d).open) $(d).close();
     if (!$('endDlg').open) $('endDlg').showModal();
   }
   $('endDlg').addEventListener('cancel', e => e.preventDefault());
@@ -662,7 +709,7 @@
   $('menuBtn').onclick = () => {
     muteLabel();
     const b = document.querySelector('#menuDlg .leaveBtn');
-    if (b) b.textContent = { solo: '離開（下次可以接著打）', host: '關閉房間', guest: '離開房間' }[mode];
+    if (b) b.textContent = { solo: '離開', host: '關閉房間', guest: '離開房間' }[mode];
     $('menuDlg').showModal();
   };
   $('muteBtn').onclick = () => { Sfx.toggle(); muteLabel(); };
@@ -676,6 +723,7 @@
   // 轉手機或視窗大小改變：桌上的牌重新算大小（正在播出牌動畫時也要）
   addEventListener('resize', () => {
     if (!S || S.phase === 'lobby') return;
+    fitBoard();
     if (kind === 'redten') fitCards($('played'), $('played').children.length);
     if (kind === 'hearts') fitCross();
   });
@@ -809,6 +857,7 @@
   // 結束遊戲：網頁不一定能關掉自己（iPhone、一般瀏覽器分頁會被擋），關不掉就告訴使用者怎麼關
   if (!LAN) $('quitBtn').onclick = async () => {
     if (net) backToStart();
+    window.Net.dropSave();
     session.set(null);
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     window.close();
@@ -847,9 +896,11 @@
     document.querySelectorAll('.leaveBtn').forEach(b => {
       b.onclick = () => {
         if ($('menuDlg').open) $('menuDlg').close();
-        if (mode === 'solo') backToStart();
-        else if (mode === 'host') confirmThen('房間會關閉，所有人都會離開，分數不保留。', '關閉房間', backToStart);
-        else confirmThen('離開後由電腦代打。用同一個房號可以再回來。', '離開房間', backToStart);
+        // 離開前顯示最後一次排名
+        const out = () => { const last = S ? S.boards : []; backToStart(); if (last.length) showScores(last, '最後排名', '', '確定'); };
+        if (mode === 'solo') { if (S && S.phase === 'lobby') out(); else confirmThen('離開後，這場牌局和分數都會清掉。', '離開', out); }
+        else if (mode === 'host') confirmThen('房間會關閉，所有人都會離開，分數會清掉。', '關閉房間', out);
+        else confirmThen('離開後由電腦代打。用同一個房號可以再回來。', '離開房間', out);
       };
     });
     showStart();

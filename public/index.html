@@ -79,6 +79,7 @@
   <div class="row">
     <button id="startBtn" class="primary">開始</button>
     <button id="inviteBtn">邀請朋友</button>
+    <button id="scoreBtn">累積分數</button>
     <button id="resetBtn">分數歸零</button>
     <button class="rulesBtn">規則</button>
     <button class="leaveBtn" data-web>離開</button>
@@ -89,6 +90,7 @@
   <section class="opp top" data-pos="2"></section>
   <section class="opp left" data-pos="3"></section>
   <section class="opp right" data-pos="1"></section>
+  <button id="board" aria-label="累積分數"></button>
   <div id="center" aria-live="polite"><div id="played"></div><p id="msg"></p></div>
   <div id="bar">
     <section class="me" data-pos="0"></section>
@@ -118,6 +120,13 @@
 <dialog id="confirmDlg">
   <p id="confirmText" tabindex="-1" autofocus></p>
   <div class="row"><button id="confirmYes" class="primary"></button><button data-close>取消</button></div>
+</dialog>
+
+<dialog id="scoreDlg">
+  <h2 id="scoreTitle" tabindex="-1" autofocus></h2>
+  <p class="note" id="scoreNote"></p>
+  <div id="scoreRows"></div>
+  <button id="scoreOk" class="primary" data-close></button>
 </dialog>
 
 <dialog id="endDlg">
