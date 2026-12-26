@@ -1,0 +1,10 @@
+{
+  "id": "./", "start_url": "./", "scope": "./",
+  "name": "撲克牌", "short_name": "撲克牌", "description": "大老二、撿紅點、排七、九九、傷心小棧，可以和朋友連線，也可以和電腦打", "lang": "zh-Hant",
+  "display": "fullscreen", "orientation": "any", "background_color": "#16263f", "theme_color": "#16263f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
