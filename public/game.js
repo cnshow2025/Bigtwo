@@ -134,11 +134,14 @@
       b.onclick = () => sendMsg({ t: 'game', kind: k });
       return b;
     }));
-    // 2×2 像真的圍一張桌子：出牌順序沿著桌子逆時針繞一圈，斜對面就是對家
-    $('lobbySeats').replaceChildren(...[3, 2, 0, 1].map(i => {
+    // 菱形，和牌桌上的位置一樣：自己在下方，接著是右家、對家、左家
+    const desk = el('div', 'desk');
+    desk.append(el('b', '', '↺'), el('small', '', '出牌方向'));
+    $('lobbySeats').replaceChildren(desk, ...[2, 3, 1, 0].map(pos => {
+      const i = (base() + pos) % 4;
       const s = S.seats[i];
-      const b = el('button', 'lseat' + (s.taken ? '' : ' empty') + (i === S.you ? ' mine' : ''));
-      b.append(el('b', '', s.taken ? s.name : '空位'));
+      const b = el('button', 'lseat' + (s.taken ? '' : ' empty') + (i === S.you ? ' mine' : '') + ` at${pos}`);
+      b.append(el('b', s.taken && [...s.name].length > 4 ? 'long' : '', s.taken ? s.name : '空位'));
       const info = !s.taken ? (S.you < 0 ? '點這裡坐下' : '電腦補位') : !s.online ? '離線' : [i === S.hostSeat && '房主', i === S.you && '你', `${s.score} 分`].filter(Boolean).join(' · ');
       b.append(el('small', '', info));
       b.disabled = false;

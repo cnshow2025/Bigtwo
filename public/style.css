@@ -57,19 +57,27 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #kindTabs button { border: 0; border-radius: 0; background: var(--cloth); font-size: 18px; }
 #kindTabs button[aria-pressed=true] { background: var(--gold); color: #2a1c00; }
 
-#lobbySeats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(420px, 100%); }
-.lseat { height: 84px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--cloth); }
-.lseat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
-.lseat small { color: var(--muted); font-weight: 400; }
+#lobbySeats { display: grid; --sh: 84px; grid-template: repeat(3, var(--sh)) / repeat(3, minmax(0, 1fr)); gap: 8px; width: min(420px, 100%); }
+.lseat.at0 { grid-area: 3 / 2; } .lseat.at1 { grid-area: 2 / 3; } .lseat.at2 { grid-area: 1 / 2; } .lseat.at3 { grid-area: 2 / 1; }
+.desk { grid-area: 2 / 2; display: grid; place-content: center; justify-items: center; line-height: 1.1; border-radius: 50%; background: #ffffff0d; color: var(--muted); }
+.desk b { font-size: 24px; } .desk small { font-size: 12px; }
+.lseat { min-height: 0; height: var(--sh); padding: 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--cloth); }
+.lseat b { flex: none; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.lseat b.long { font-size: 14px; line-height: 1.12; white-space: normal; overflow-wrap: anywhere; }
+.lseat small { flex: none; line-height: 1.25; color: var(--muted); font-weight: 400; }
 .lseat.mine { border: 2px solid var(--gold); }
 .lseat.empty { border-style: dashed; background: none; }
 /* 橫拿：左邊是桌子，右邊是房號和按鈕 */
 @media (orientation: landscape) {
   #lobby:not([hidden]) { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 340px); justify-content: center; align-content: safe center; align-items: center; gap: 8px 24px; }
   #lobbyTitle, #kindTabs { grid-column: 1 / -1; justify-self: center; }
-  #lobbySeats { grid-column: 1; grid-row: 2 / 5; }
+  #lobbySeats { grid-column: 1; grid-row: 2 / 5; --sh: clamp(50px, calc((100dvh - 122px) / 3), 84px); }
   #roomLine, #lobbyNote, #lobby > .row { grid-column: 2; }
   #roomLine { text-align: center; }
+}
+@media (orientation: landscape) and (max-height: 320px) {
+  .lseat { padding: 2px 4px; }
+  .lseat b { font-size: 16px; } .lseat b.long { font-size: 13px; } .lseat small { font-size: 12px; }
 }
 
 /* ===== 牌桌 ===== */
