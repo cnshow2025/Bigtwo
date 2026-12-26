@@ -269,7 +269,13 @@
       mustClub3 = false;
       table = shown = { seat, type: p.type, key: p.key, cards: p.cards };
       if (!s.hand.length) finished.push(seat);
-      event('play', seat, { type: p.type, left: s.hand.length, place: s.hand.length ? 0 : finished.length, timeout: !!timeout });
+      // 單張黑桃 2 和含黑桃 2 的一對 2 只有鐵支、同花順壓得過：壓不過的人自動 Pass，不用等他們按
+      let top = p.key === R.SPADE2 && (p.type === 'single' || p.type === 'pair');
+      if (top) seats.forEach((o, i) => {
+        if (i === seat || o.passed || finished.includes(i)) return;
+        if (R.legalPlays(o.hand, table).length) top = false; else o.passed = true;
+      });
+      event('play', seat, { type: p.type, left: s.hand.length, place: s.hand.length ? 0 : finished.length, top, timeout: !!timeout });
       if (finished.length === 3) endRound();   // 剩一個人還有牌，名次就定了
       else advance(seat);
       return null;

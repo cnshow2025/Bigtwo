@@ -24,8 +24,8 @@ function setup(hands, turn) {
 }
 
 test('出完牌後其他人繼續，照名次得 3、2、1、0 分', () => {
-  const { S, stop, play, pass, start } = setup(['S2', 'C3 C5', 'C4 C9', 'C6 C10 CJ'], 0);
-  play(0, 'S2');
+  const { S, stop, play, pass, start } = setup(['H2', 'C3 C5', 'C4 C9', 'C6 C10 CJ'], 0);
+  play(0, 'H2');
   assert.deepEqual([S[1].phase, S[1].finished, S[1].turn], ['playing', [0], 1]);
   pass(1); pass(2);
   assert.equal(S[0].turn, 3);
@@ -46,5 +46,42 @@ test('出完牌後其他人繼續，照名次得 3、2、1、0 分', () => {
   assert.deepEqual(r.rows.map(x => [x.pts, x.delta, x.total]), [[1, 3, 3], [4, 0, 1], [2, 2, 4], [3, 1, 4]]);
   start();
   assert.deepEqual([S[0].phase, S[0].finished, S[0].hand.length], ['playing', [], 13]);
+  stop();
+});
+
+test('黑桃 2 沒人壓得過：不用按 Pass，直接由他重新先出', () => {
+  for (const top of ['S2', 'C2 S2']) {
+    const { S, stop, play } = setup([top + ' C5', 'C3 C6', 'C4 C9', 'D6 C10 CJ'], 0);
+    play(0, top);
+    assert.deepEqual([S[0].turn, S[0].table, S[0].seats.some(s => s.passed), S[0].ev.top], [0, null, false, true]);
+    stop();
+  }
+});
+
+test('黑桃 2：只問有鐵支或同花順的人，他 Pass 就回到出黑桃 2 的人', () => {
+  const hands = ['S2 C5', 'C3 C6', 'C7 D7 H7 S7 C9', 'D6 C10 CJ'];
+  let { S, stop, play, pass } = setup(hands, 0);
+  play(0, 'S2');
+  assert.deepEqual([S[0].turn, S[0].ev.top], [2, false]);
+  pass(2);
+  assert.deepEqual([S[0].turn, S[0].table], [0, null]);
+  stop();
+  ({ S, stop, play, pass } = setup(hands, 0));
+  play(0, 'S2');
+  play(2, 'C7 D7 H7 S7 C9');
+  assert.deepEqual(S[0].finished, [2]);
+  assert.equal(S[0].table.type, 'four');
+  assert.equal(S[0].turn, 0, '其他人這一輪已經 Pass，只剩出黑桃 2 的人可以壓');
+  stop();
+});
+
+test('出黑桃 2 剛好出完：由下一家先出；普通的 2 還是要一家一家問', () => {
+  let { S, stop, play } = setup(['S2', 'C3 C5', 'C4 C9', 'C6 C10 CJ'], 0);
+  play(0, 'S2');
+  assert.deepEqual([S[0].finished, S[0].turn, S[0].table], [[0], 1, null]);
+  stop();
+  ({ S, stop, play } = setup(['H2 C5', 'C3 C6', 'C4 C9', 'D6 C10 CJ'], 0));
+  play(0, 'H2');
+  assert.equal(S[0].turn, 1);
   stop();
 });

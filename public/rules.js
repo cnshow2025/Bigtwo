@@ -8,7 +8,7 @@
   const RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
   const SUITS = ['♣', '♦', '♥', '♠'];
   const TYPE_NAME = { single: '單張', pair: '對子', straight: '順子', full: '葫蘆', four: '鐵支', sf: '同花順' };
-  const CLUB3 = 0;
+  const CLUB3 = 0, SPADE2 = 51;
   const rank = c => c >> 2;
   const suit = c => c & 3;
 
@@ -165,5 +165,5 @@
     return [...five, ...pairs, ...singles];
   }
 
-  return { RANKS, SUITS, TYPE_NAME, CLUB3, rank, suit, classify, beats, legalPlays, advise, arrange };
+  return { RANKS, SUITS, TYPE_NAME, CLUB3, SPADE2, rank, suit, classify, beats, legalPlays, advise, arrange };
 });

@@ -114,6 +114,7 @@
     if (ev.kind === 'play') {
       const bomb = ev.type === 'four' || ev.type === 'sf';
       if (bomb) { Sfx.bomb(); toast(`${name} ${R.TYPE_NAME[ev.type]}！`); } else Sfx.play(S.shown.cards.length);
+      if (ev.top && S.phase === 'playing') toast(`${ev.type === 'pair' ? '這對 2' : '黑桃 2'} 沒人壓得過，${S.turn === S.you ? '你' : S.seats[S.turn].name}先出`, 2000);
       if (ev.place) { Sfx.win(); toast(`${ev.seat === S.you ? '你' : name} 出完了，第 ${ev.place} 名！`, 2400); }
       if (ev.left === 1) { Sfx.last(); toast(`${name} 剩最後一張！`); }
     }
