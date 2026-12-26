@@ -54,6 +54,7 @@
   <form id="joinForm" autocomplete="off">
     <label for="nameInput">你的名字</label>
     <input id="nameInput" maxlength="8" placeholder="最多 8 個字">
+    <div class="levels" id="joinLevels" role="group" aria-label="電腦程度" data-web></div>
     <button id="lanBtn" class="primary" type="submit" data-lan>進入大廳</button>
     <div class="pair" id="mainBtns" data-web>
       <button id="soloBtn" type="button">和電腦打</button>
@@ -73,6 +74,7 @@
   <div id="kindTabs" role="group" aria-label="選遊戲"></div>
   <div id="lobbySeats"></div>
   <p id="roomLine" hidden></p>
+  <div class="levels" id="lobbyLevels" role="group" aria-label="電腦程度"></div>
   <p class="note" id="lobbyNote"></p>
   <div class="row">
     <button id="startBtn" class="primary">開始</button>
@@ -162,6 +164,8 @@
     <li>按住牌左右拖動，可以自己排順序。先選好幾張再拖其中一張，會整組一起移。按「按大小排」或「按花色排」就恢復自動排</li>
     <li>「最佳排法」會把手牌拆成最省手數的組合：順子、葫蘆、鐵支、同花順在左邊，接著是對子、單張。出過牌後可以再按一次重排</li>
   </ul>
+  <h3>電腦的程度</h3>
+  <p>開始前可以選「普通」或「高手」。高手會記住出過的牌，並先模擬很多種可能再出牌；它和你一樣，看不到別人的手牌。</p>
   <h3>計分</h3>
   <p>有人出完牌後，其他人繼續打，直到剩一個人有牌。照名次得分：第一名 3 分、第二名 2 分、第三名 1 分、第四名 0 分。</p>
   <p>出完牌的人最後那手沒有人壓時，由他的下一家先出。</p>
@@ -247,6 +251,7 @@
 <script src="sevens.js"></script>
 <script src="nines.js"></script>
 <script src="hearts.js"></script>
+<script src="master.js"></script>
 <script src="engine.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="net.js"></script>

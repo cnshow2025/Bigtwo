@@ -39,6 +39,11 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #joinForm { display: grid; gap: 8px; width: min(300px, 100%); }
 #joinForm button { height: 48px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.levels { display: flex; align-items: center; justify-content: center; gap: 0; }
+.levels span { color: var(--muted); margin-right: 12px; }
+.levels button { flex: 0 0 84px; height: 44px; min-width: 0; padding: 0; background: var(--cloth); border-radius: 12px 0 0 12px; }
+.levels button + button { border-left: 0; border-radius: 0 12px 12px 0; }
+.levels button[aria-pressed=true] { background: var(--gold); color: #2a1c00; }
 #lastRow { display: flex; gap: 8px; }
 #lastRow button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
 #roomLine b { font-size: 26px; letter-spacing: .1em; color: var(--gold); font-variant-numeric: tabular-nums; margin: 0 .3em; }
@@ -71,8 +76,8 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 @media (orientation: landscape) {
   #lobby:not([hidden]) { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 340px); justify-content: center; align-content: safe center; align-items: center; gap: 8px 24px; }
   #lobbyTitle, #kindTabs { grid-column: 1 / -1; justify-self: center; }
-  #lobbySeats { grid-column: 1; grid-row: 2 / 5; --sh: clamp(50px, calc((100dvh - 122px) / 3), 84px); }
-  #roomLine, #lobbyNote, #lobby > .row { grid-column: 2; }
+  #lobbySeats { grid-column: 1; grid-row: 2 / 6; --sh: clamp(50px, calc((100dvh - 122px) / 3), 84px); }
+  #roomLine, #lobbyNote, #lobbyLevels, #lobby > .row { grid-column: 2; }
   #roomLine { text-align: center; }
 }
 @media (orientation: landscape) and (max-height: 320px) {
@@ -219,7 +224,7 @@ dialog ul { margin: 0; padding-left: 20px; }
 @media (orientation: portrait) {
   :root { --cw: clamp(58px, 18vw, 96px); --ch: calc(var(--cw) / .7); }
   #picks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pick { grid-column: span 2; } .pick:nth-child(n+4) { grid-column: span 3; }
-  #kindTabs { flex-wrap: wrap; justify-content: center; } #kindTabs button { padding: 0 12px; font-size: 16px; }
+  #kindTabs { flex: none; flex-wrap: wrap; justify-content: center; } #kindTabs button { padding: 0 12px; font-size: 16px; }
   .pick { padding: 14px 2px 10px; } .pick b { font-size: 19px; } .fan i { width: 36px; margin: 0 -5px; }
   .srow { font-size: 14px; gap: 2px; }
   #game { grid-template: "top top" auto "left right" auto "center center" minmax(0, 1fr) "bar bar" auto "hand hand" auto / 1fr 1fr; gap: 10px; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
@@ -236,6 +241,7 @@ dialog ul { margin: 0; padding-left: 20px; }
   .erow { grid-template-columns: minmax(0, 5em) 1fr 2.6em; } .erow .total { grid-column: 2 / 4; margin-top: -8px; }
 }
 @media (orientation: portrait) { .left, .right { margin: 0; align-self: start; } }
+@media (orientation: portrait) and (max-height: 680px) { #lobby { gap: 8px; } #lobbySeats { --sh: 66px; } }
 @media (orientation: landscape) and (max-height: 420px) {
   h1 { font-size: 32px; } .screen { gap: 8px; }
   .pick { padding: 8px 6px; } .fan { height: 62px; margin-bottom: 2px; } .fan i { width: 40px; height: 56px; font-size: 18px; } .pick b { font-size: 19px; }

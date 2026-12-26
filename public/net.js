@@ -39,7 +39,7 @@ window.Net = (() => {
   function dropSave() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
 
   // online：要不要讓朋友連進來；saved：接著上次的牌局打
-  function host(joinMsg, cb, { online, saved, kind }) {
+  function host(joinMsg, cb, { online, saved, kind, level }) {
     const back = online && saved && ROOM.test(saved.room) ? saved.room : null;   // 回到上次的房間
     let room = online ? back || '1' : null;
     let stopped = false, peer = null, everOpen = false, taken = 0;
@@ -55,6 +55,7 @@ window.Net = (() => {
       config: window.BIGTWO.config,
       saved: saved && saved.game,
       kind,
+      level,
       onChange: store,
     });
 

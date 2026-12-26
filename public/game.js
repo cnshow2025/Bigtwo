@@ -122,6 +122,18 @@
     if (ev.kind === 'end') setTimeout(() => { if (S && S.result) (S.result.winners.includes(S.you) ? Sfx.win : Sfx.lose)(); }, { redten: 2000, nines: 1200, hearts: 1600 }[kind] || 0);
   }
 
+  // 大老二電腦的程度：開始前選，記在手機裡
+  let level = store.get('level') === 'master' ? 'master' : 'normal';
+  function drawLevels(id, now, pick) {
+    $(id).replaceChildren(el('span', '', '電腦'), ...[['normal', '普通'], ['master', '高手']].map(([v, name]) => {
+      const b = el('button', '', name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', v === now);
+      b.onclick = () => { level = v; store.set('level', v); pick(v); };
+      return b;
+    }));
+  }
+
   // ===== 大廳 =====
   function drawLobby() {
     // 房主可以換遊戲，其他人只看到現在是哪一個
@@ -150,7 +162,10 @@
     }));
     const host = S.hostSeat >= 0 ? S.seats[S.hostSeat].name : '房主';
     $('lobbyNote').textContent = (S.isHost ? '空位會由電腦補上，一個人也能開始。' : `等 ${host} 開始。點空位可以換座位。`) +
+      (!S.isHost && S.kind === 'bigtwo' && S.level === 'master' ? ' 電腦是高手。' : '') +
       (S.waiting.length ? ` 候補：${S.waiting.join('、')}` : '');
+    $('lobbyLevels').hidden = !S.isHost || S.kind !== 'bigtwo';
+    drawLevels('lobbyLevels', S.level, v => sendMsg({ t: 'level', level: v }));
     $('startBtn').hidden = $('resetBtn').hidden = !S.isHost;
     $('inviteBtn').hidden = mode === 'solo';
     $('inviteBtn').disabled = !LAN && !room;
@@ -735,7 +750,7 @@
     if (net) return;
     mode = how;
     if (how === 'lan') net = window.Net.lan(joinMsg(), callbacks);
-    if (how === 'solo' || how === 'host') net = window.Net.host(joinMsg(), callbacks, { online: how === 'host', saved: arg, kind });
+    if (how === 'solo' || how === 'host') net = window.Net.host(joinMsg(), callbacks, { online: how === 'host', saved: arg, kind, level });
     if (how === 'guest') {
       room = arg;
       store.set('room', arg);
@@ -784,6 +799,9 @@
     $('joinTitle').textContent = byCode ? '加入房間' : KIND[kind];
     $('mainBtns').hidden = byCode;
     $('guestBtns').hidden = !byCode;
+    const levels = () => drawLevels('joinLevels', level, levels);
+    $('joinLevels').hidden = byCode || kind !== 'bigtwo';
+    levels();
     show('join');
   }
 

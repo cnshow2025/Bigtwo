@@ -1,9 +1,9 @@
 // 牌局核心：座位、發牌、輪流、計時、計分、斷線代打。不管資料怎麼傳，所以兩種玩法共用：
 //   server.js（Termux，區域網路）和 net.js（PWA，房主的手機當伺服器）
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'));
-  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts);
-})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'));
+  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master);
+})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master) {
   // 所有遊戲共用座位、計時、分數、斷線處理。大老二的牌局寫在下面；其他遊戲照同一套介面寫在自己的檔案：
   //   start 發牌、move 出牌、finish 結算、view 大家看得到的資料、auto 電腦出牌、slow 電腦要想多久（倍數）
   //   傷心小棧多一個 pick：開打前四個人同時選牌傳給別人
@@ -25,7 +25,7 @@
     return a[0] % n;
   }
 
-  // opts.kind：一開始玩哪個遊戲；opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
+  // opts.kind：一開始玩哪個遊戲；opts.level：大老二電腦的程度；opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
   function createGame(opts = {}) {
     const { TURN_TIME, BOT_DELAY, AWAY_DELAY, SEAT_HOLD } = { ...DEFAULTS, ...opts.config };
 
@@ -37,6 +37,8 @@
     const seats = [newSeat(), newSeat(), newSeat(), newSeat()];
     let host = null;            // person
     let kind = opts.kind in MODS ? opts.kind : 'bigtwo';   // 現在玩哪個遊戲
+    let level = opts.level === 'master' ? 'master' : 'normal';   // 大老二電腦的程度：普通、高手
+    let gone = [];              // 大老二這一局已經出過的牌，給高手電腦記牌
     let g = null;               // 大老二以外的遊戲，牌局資料放這裡
     let phase = 'lobby';        // lobby | playing | ended
     let round = 0;
@@ -66,7 +68,7 @@
     function stateFor(p) {
       const you = seatOf(p);
       return {
-        t: 'state', kind, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
+        t: 'state', kind, level, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
         seats: seats.map((s, i) => ({
           taken: !!s.person || s.bot, name: s.person || s.bot ? nameOf(i) : '', bot: s.bot, online: s.bot || online(s.person),
           count: s.hand.length, passed: s.passed, score: s.person || s.bot ? scoreOf(i) : 0,
@@ -140,6 +142,7 @@
       table = shown = result = null;
       mustClub3 = true;
       finished = [];
+      gone = [];
       event('deal', -1);
       beginTurn(seats.findIndex(s => s.hand.includes(R.CLUB3)));
     }
@@ -169,10 +172,29 @@
       const wait = human ? TURN_TIME : s.bot ? BOT_DELAY * (0.7 + Math.random() * 0.6) * (!g ? 1 : typeof MODS[kind].slow === 'function' ? MODS[kind].slow(g) : MODS[kind].slow) : AWAY_DELAY;
       deadline = Date.now() + wait;
       if (!anyOnline()) return;   // 大家都斷線就暫停，等有人回來
+      if (s.bot && !g && level === 'master') return masterTurn();
       turnTimer = setTimeout(() => {
         // 手機切到別的 App 時計時器會停住；回來時已經超過很久，就重新計時，不要直接判逾時
         if (Date.now() - deadline > 3000) { schedule(); broadcast(); } else if (human) timeUp(); else autoPlay();
       }, wait);
+    }
+
+    // 高手電腦：思考時間內分成很多小段計算，畫面才不會卡；只拿得到牌桌上看得到的資訊
+    function masterTurn() {
+      const mind = Master.think({
+        hand: seats[turn].hand, table, must: mustClub3 ? R.CLUB3 : null, seat: turn,
+        counts: seats.map(s => s.hand.length), passed: seats.map(s => s.passed), gone,
+      });
+      let ready = false;
+      const tick = () => {
+        const late = Date.now() - deadline;
+        if (late > 3000) { schedule(); broadcast(); return; }
+        if (!ready) ready = mind.step(8);
+        if (late < 0) { turnTimer = setTimeout(tick, ready ? -late : Math.min(20, -late)); return; }
+        const cards = mind.best();
+        if (cards) doPlay(turn, cards); else doPass(turn);
+      };
+      turnTimer = setTimeout(tick, 20);
     }
 
     // 傷心小棧：選三張傳給別人
@@ -243,6 +265,7 @@
       if (table && !R.beats(p, table)) return `壓不過桌上的${R.TYPE_NAME[table.type]}`;
 
       s.hand = s.hand.filter(c => !cards.includes(c));
+      gone.push(...cards);
       mustClub3 = false;
       table = shown = { seat, type: p.type, key: p.key, cards: p.cards };
       if (!s.hand.length) finished.push(seat);
@@ -364,6 +387,11 @@
             round = 0;
             broadcast();
             break;
+          case 'level':   // 房主在大廳選大老二電腦的程度
+            if (me !== host || phase !== 'lobby' || (m.level !== 'normal' && m.level !== 'master')) return;
+            level = m.level;
+            broadcast();
+            break;
           case 'start':
             if (me === host && phase !== 'playing') startRound();
             break;
@@ -403,7 +431,7 @@
       return {
         people: [...people.values()].map(p => ({ token: p.token, name: p.name, scores: p.scores })),
         seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed, botScore: s.botScore })),
-        kind, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
+        kind, level, gone, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
       };
     }
     function load(d) {
@@ -411,6 +439,8 @@
       d.seats.forEach((s, i) => Object.assign(seats[i], { person: people.get(s.token) || null, bot: s.bot, hand: s.hand, passed: s.passed, botScore: s.botScore }));
       host = people.get(d.host) || null;
       kind = d.kind || 'bigtwo';
+      level = d.level === 'master' ? 'master' : 'normal';
+      gone = d.gone || [];
       finished = d.finished || [];
       if (!d.finished) for (const p of people.values()) delete p.scores.bigtwo;   // 舊版是扣分制，和名次分不能加在一起
       g = d.g || null;

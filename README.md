@@ -10,6 +10,7 @@
 2. **和電腦打**：直接開始，沒有網路也能玩。中途離開，6 小時內可以接著打。
 3. **和朋友打**：一個人按「開房間」，再按「邀請朋友」。其他人掃 QR code、點連結，或輸入房號。房號是 1 到 9 的一個數字，第一間通常是 1，有人在用就自動換下一個。
 4. 大廳的座位排成菱形，和牌桌上一樣：自己在下方，點空位可以換座位。房主按「開始」，空位由電腦補上。
+5. 大老二開始前可以選電腦的程度：「普通」或「高手」。高手會記牌，並先模擬很多局再出牌，不會偷看別人的手牌。
 
 多人連線要注意：
 
@@ -113,6 +114,7 @@
 - `public/peerjs.min.js`：開源 WebRTC 連線程式 PeerJS（MIT 授權）。
 - `scripts/deploy.sh`：把 `public/` 上線到 GitHub Pages（`gh-pages` 分支）。
 - `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
+- `public/master.js`：大老二的「高手」電腦。
 - `public/index.html`、`style.css`、`game.js`、`sfx.js`：手機畫面、操作、音效。
 - `public/qrcode.js`：開源 QR code 程式（Kazuhiko Arase，MIT 授權）。
 - `test/`：自動測試，執行 `npm test`。
