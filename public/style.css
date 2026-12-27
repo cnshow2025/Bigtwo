@@ -219,6 +219,11 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #rankBtns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } #rankBtns button { padding: 0; height: 52px; min-height: 0; font-size: 22px; font-weight: 800; }
 #rankBtns button.real { border: 2px solid #8a5a00; background: #fbe7b0; }
 .fan i.back { background: #8e2f27 repeating-linear-gradient(45deg, #ffffff22 0 3px, transparent 3px 8px); border: 2px solid var(--paper); }
+/* 瘋狂八點 */
+.suitnow { min-width: 5em; text-align: center; line-height: 1.1; } .suitnow b { display: block; font-size: clamp(44px, 14dvh, 76px); line-height: 1; color: #fff; } .suitnow.red b { color: #ff8d80; } .suitnow small { color: var(--muted); font-size: 14px; white-space: nowrap; }
+#suitDlg { width: min(400px, calc(100vw - 24px)); text-align: center; }
+#suitBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #suitBtns button { padding: 6px 4px; height: auto; } #suitBtns b { display: block; font-size: 34px; line-height: 1.1; } #suitBtns small { font-weight: 400; }
+#suitBtns .red b { color: var(--red); } #suitBtns button.real { border: 2px solid #8a5a00; background: #fbe7b0; }
 /* 十三張 */
 #played.sets { display: grid; gap: 5px; min-height: 0; --s: 1; }
 .set { display: flex; gap: 4px; align-items: center; min-height: var(--ch); }
@@ -283,7 +288,7 @@ dialog ul { margin: 0; padding-left: 20px; }
 #toast { position: fixed; z-index: 9; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); background: #0c1626ee; border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; font-weight: 700; text-align: center; max-width: 90vw; pointer-events: none; }
 
 /* 九九的點數在正中間，橫拿時訊息改放右上角，不要蓋住 */
-@media (orientation: landscape) { #game:is([data-kind=nines], [data-kind=twentyone], [data-kind=bluff], [data-kind=thirteen]):not([hidden]) ~ #toast { left: auto; right: calc(max(8px, env(safe-area-inset-right)) + 52px); transform: none; padding: 8px 12px; font-size: 15px; max-width: 30vw; } }
+@media (orientation: landscape) { #game:is([data-kind=nines], [data-kind=twentyone], [data-kind=bluff], [data-kind=thirteen], [data-kind=eights]):not([hidden]) ~ #toast { left: auto; right: calc(max(8px, env(safe-area-inset-right)) + 52px); transform: none; padding: 8px 12px; font-size: 15px; max-width: 30vw; } }
 
 /* 直拿手機也能玩 */
 @media (orientation: portrait) {

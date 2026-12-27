@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const R = window.Rules, Sfx = window.Sfx, P = window.RedTen, V = window.Sevens, N = window.Nines, H = window.Hearts, B = window.TwentyOne, L = window.Bluff, T = window.Thirteen;
-  const KIND = { bigtwo: '大老二', redten: '撿紅點', sevens: '排七', nines: '九九', hearts: '傷心小棧', twentyone: '二十一點', bluff: '吹牛', thirteen: '十三張' };
+  const R = window.Rules, Sfx = window.Sfx, P = window.RedTen, V = window.Sevens, N = window.Nines, H = window.Hearts, B = window.TwentyOne, L = window.Bluff, T = window.Thirteen, E = window.Eights;
+  const KIND = { bigtwo: '大老二', redten: '撿紅點', sevens: '排七', nines: '九九', hearts: '傷心小棧', twentyone: '二十一點', bluff: '吹牛', thirteen: '十三張', eights: '瘋狂八點' };
   const store = {
     get(k) { try { return localStorage.getItem('bigtwo.' + k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem('bigtwo.' + k, v); } catch {} },
@@ -72,7 +72,7 @@
     lastEv = m.ev.n;
     deadline = performance.now() + m.timeLeft;
     for (const c of [...selected]) if (!m.hand.includes(c)) selected.delete(c);
-    if (m.turnId !== lastTurnId) { hints = null; lastTick = -1; if ($('rankDlg').open) $('rankDlg').close(); }
+    if (m.turnId !== lastTurnId) { hints = null; lastTick = -1; for (const d of ['rankDlg', 'suitDlg']) if ($(d).open) $(d).close(); }
     kind = m.kind;
     $('game').dataset.kind = kind;
 
@@ -122,6 +122,11 @@
       const who = S.g.last.seat === S.you ? '你' : S.seats[S.g.last.seat].name;
       if (e.bust) { Sfx.last(); toast(`${who} 爆牌了！`); } else if (e.what === 'double') toast(`${who} 加倍！`);
     }
+    if (e.kind === 'put') {
+      if (e.wild) { Sfx.bomb(); toast(`${ev.seat === S.you ? '你' : name}指定${SUIT[S.g.suit]}`); } else Sfx.play(1);
+      if (e.left === 1) { Sfx.last(); toast(`${name} 剩最後一張！`); }
+    }
+    if (e.kind === 'take') Sfx.play(1);
     if (e.kind === 'claim') { Sfx.play(e.n); if (S.seats[ev.seat].count === 0) { Sfx.last(); toast(`${ev.seat === S.you ? '你' : name} 出完了！要抓嗎？`, 2600); } }
     if (e.kind === 'caught') (e.lied ? Sfx.bomb : Sfx.last)();
     if (e.kind === 'pass' && e.clear) toast(`大家都 Pass，${e.clear} 張牌拿掉`);
@@ -217,7 +222,7 @@
     fitBoard();
   }
   // 直拿看中間剩下的高度夠不夠放牌，橫拿看會不會碰到左家；依序試：完整、緊湊、一行、不顯示
-  const ROOM = { bigtwo: 135, redten: 170, sevens: 225, nines: 190, hearts: 190, twentyone: 185, bluff: 170, thirteen: 300 };
+  const ROOM = { bigtwo: 135, redten: 170, sevens: 225, nines: 190, hearts: 190, twentyone: 185, bluff: 170, thirteen: 300, eights: 150 };
   function fitBoard() {
     const b = $('board'), tall = matchMedia('(orientation: portrait)').matches, left = document.querySelector('.left');
     const fits = need => (tall ? $('center').clientHeight >= need : b.getBoundingClientRect().bottom <= left.getBoundingClientRect().top - 3);
@@ -278,7 +283,7 @@
       who.append(el('small', '', place ? `第 ${place} 名` : s.passed ? 'Pass' : !s.online ? (kind === 'bigtwo' ? '離線，電腦代打' : '離線代打') : now));
       const kids = [who];
       if (i !== S.you && kind !== 'twentyone' && kind !== 'thirteen') {
-        const n = el('div', 'count' + ((kind === 'bigtwo' || kind === 'bluff') && s.count <= 2 && s.count > 0 ? ' low' : ''), s.count);
+        const n = el('div', 'count' + (['bigtwo', 'bluff', 'eights'].includes(kind) && s.count <= 2 && s.count > 0 ? ' low' : ''), s.count);
         n.setAttribute('aria-label', `剩 ${s.count} 張`);
         kids.unshift(n);
       }
@@ -300,12 +305,14 @@
     else if (kind === 'twentyone') drawJack(fresh);
     else if (kind === 'bluff') drawBluff(fresh);
     else if (kind === 'thirteen') drawThirteen(fresh);
+    else if (kind === 'eights') drawEights(fresh);
     else drawPlayed(fresh);
     drawHand(fresh);
     const h = $('hand');
     h.classList.remove('deal');
     if (fresh && S.ev.kind === (kind === 'twentyone' ? 'swap' : 'deal')) { void h.offsetWidth; h.classList.add('deal'); }
     drawActions();
+    fitBoard();   // 按鈕列的高度可能變了，排名再量一次
     $('toLobbyBtn').hidden = !S.isHost;
   }
 
@@ -627,6 +634,29 @@
   }
   const bluffReact = what => { $('playBtn').disabled = $('passBtn').disabled = true; sendMsg({ t: 'react', what, turnId: S.turnId }); };
 
+  // ===== 瘋狂八點：牌堆、桌上的牌、現在的花色 =====
+  const SUIT = ['梅花', '方塊', '紅心', '黑桃'];
+  function drawEights(fresh) {
+    const box = $('played'), { top, suit, stock } = S.g, back = el('div', 'card back'), c = cardEl(top), now = el('div', 'suitnow' + (suit === 1 || suit === 2 ? ' red' : ''));
+    box.className = 'nines eights';
+    box.style.removeProperty('--s');
+    back.append(el('b', '', stock));
+    back.setAttribute('aria-label', `牌堆剩 ${stock} 張`);
+    if (fresh && ['put', 'end'].includes(S.ev.kind)) c.classList.add('new');
+    now.append(el('b', '', R.SUITS[suit] + '\uFE0E'), el('small', '', `現在是${SUIT[suit]}`));
+    box.replaceChildren(back, c, now);
+  }
+  function askSuit() {
+    const [card] = selected, best = E.bestSuit(S.hand.filter(c => c !== card));
+    $('suitBtns').replaceChildren(...[3, 2, 1, 0].map(s => {
+      const b = el('button', (s === 1 || s === 2 ? 'red' : '') + (s === best ? ' real' : '')), n = S.hand.filter(c => c !== card && !E.wild(c) && E.suit(c) === s).length;
+      b.append(el('b', '', R.SUITS[s] + '\uFE0E'), el('small', '', `${SUIT[s]}　你有 ${n} 張`));
+      b.onclick = () => { $('suitDlg').close(); if (myTurn()) playCard({ suit: s }); };
+      return b;
+    }));
+    $('suitDlg').showModal();
+  }
+
   // ===== 十三張：三排牌，點兩張就對調 =====
   const SHOW = 1900;      // 比牌時每一組停留多久
   let layout = null;      // 自己排的 13 張：前 3、中 5、後 5
@@ -731,7 +761,7 @@
     if (drag && drag.on) return;   // 正在拖牌，放開後再重畫
     $('hand').classList.remove('deal');   // 發牌動畫只在剛發牌時播
     const val = kind === 'bigtwo' ? c => c : kind === 'hearts' ? c => H.val(c) * 4 + R.suit(c) : c => P.val(c) * 4 + R.suit(c);   // 傷心小棧 A 最大，其他遊戲 A 最小
-    const can = !myTurn() || kind === 'bigtwo' || kind === 'bluff' ? null : kind === 'sevens' || kind === 'nines' || kind === 'hearts' ? playable() : S.hand.filter(c => P.takes(c, S.g.table).length);
+    const can = !myTurn() || kind === 'bigtwo' || kind === 'bluff' ? null : kind === 'sevens' || kind === 'nines' || kind === 'hearts' || kind === 'eights' ? playable() : S.hand.filter(c => P.takes(c, S.g.table).length);
     const auto = S.hand.slice().sort((a, b) => (bySuit ? R.suit(a) - R.suit(b) || val(a) - val(b) : val(a) - val(b)));
     const manual = kind === 'bigtwo' && Array.isArray(order) && S.hand.every(c => order.includes(c));
     const cards = manual ? order.filter(c => S.hand.includes(c)) : auto;
@@ -742,6 +772,7 @@
       b.setAttribute('aria-pressed', selected.has(c));
       if (can && can.length && !can.includes(c)) b.classList.add('dim');   // 不能出（撿不到）的牌變暗
       if (kind === 'nines' && N.note(c)) b.append(el('em', '', N.note(c)));
+      if (kind === 'eights' && S.g.drawn === c) b.append(el('em', '', '新'));
       if (kind === 'hearts' && S.g.received && S.g.received.includes(c) && !S.g.tricks) b.append(el('em', '', '新'));
       slot.append(b);
       return slot;
@@ -764,8 +795,8 @@
     const big = kind === 'bigtwo';
     const two = kind === 'nines' && myTurn() && selected.size === 1 && N.twoWay([...selected][0]) ? (N.val([...selected][0]) === 10 ? 10 : 20) : 0;
     $('bestBtn').hidden = !big;
-    $('passBtn').hidden = !big && kind !== 'sevens' && !two;
-    $('passBtn').textContent = big ? 'Pass' : two ? `減 ${two}` : '蓋牌';
+    $('passBtn').hidden = !big && kind !== 'sevens' && kind !== 'eights' && !two;
+    $('passBtn').textContent = kind === 'eights' ? (myTurn() && S.g.drew === S.you ? 'Pass' : '抽牌') : big ? 'Pass' : two ? `減 ${two}` : '蓋牌';
     $('playBtn').textContent = two ? `加 ${two}` : picking() ? '傳牌' : '出牌';
     if (!big) return drawModActions();
     const mine = myTurn(), p = pick();
@@ -800,6 +831,7 @@
     if (kind === 'sevens') return V.legal(S.g.piles, S.hand);
     if (kind === 'nines') return N.legal(S.g.total, S.hand);
     if (kind === 'hearts') return H.legal(S.hand, S.g.trick, S.g.broken, !S.g.tricks);
+    if (kind === 'eights') return E.legal(S.hand, S.g.top, S.g.suit);
     return S.hand;
   }
   function drawPicking() {
@@ -818,6 +850,7 @@
     $('actions').hidden = S.you < 0;
     $('playBtn').disabled = !mine || c === undefined || !can.includes(c) || aiming();
     $('passBtn').disabled = !mine || c === undefined || (kind === 'sevens' && can.length > 0);
+    if (kind === 'eights') $('passBtn').disabled = !mine;
     if (kind === 'nines' && mine && c !== undefined && N.twoWay(c)) $('playBtn').disabled = N.after(S.g.total, c, 1) === null;
     if (kind === 'nines') drawSeats();   // 選到 5 時，對手的框要變成可以點
     $('hintBtn').disabled = !mine;
@@ -833,6 +866,12 @@
         else if (aiming()) text = '點你要指定的人';
         else if (N.twoWay(c)) text = N.after(S.g.total, c, 1) === null ? '加上去會超過 99，只能減' : '要加還是要減？';
         else text = N.val(c) === 4 ? '迴轉，點數不變' : N.val(c) === 5 || N.val(c) === 11 ? '點數不變' : `出了變成 ${N.after(S.g.total, c)}`;
+      } else if (kind === 'eights') {
+        const drew = S.g.drew === S.you;
+        if (c !== undefined && !can.includes(c)) text = `${cardName(c)} 不能出，要${SUIT[S.g.suit]}、${R.RANKS[E.rank(S.g.top)]} 或 8`;
+        else if (c !== undefined) text = E.wild(c) ? '出 8 可以指定花色' : `出 ${cardName(c)}`;
+        else if (drew) text = `抽到 ${cardName(S.g.drawn)}，可以出牌，或按 Pass`;
+        else text = can.length ? `輪到你，出${SUIT[S.g.suit]}、${R.RANKS[E.rank(S.g.top)]} 或 8` : '沒有牌可以出，請抽牌';
       } else if (kind === 'hearts') {
         const lead = S.g.trick[0];
         if (c !== undefined && !can.includes(c)) text = !lead ? (S.g.tricks ? '還沒有人出過紅心，不能用紅心開頭' : '第一張要出梅花 2') : S.hand.some(x => H.suit(x) === H.suit(lead.card)) ? `要跟${['梅花', '方塊', '紅心', '黑桃'][H.suit(lead.card)]}` : '第一輪不能出紅心和黑桃 Q';
@@ -955,7 +994,8 @@
     }
     if (kind !== 'bigtwo') {
       if (passing()) { selected.clear(); for (const c of H.advisePick(S.hand)) selected.add(c); drawHand(); drawActions(); return; }
-      if (!hints) { hintAt = 0; hints = kind === 'nines' ? N.advise(S.hand, S.g.total, S.g.out, S.you).filter((h, i, a) => a.findIndex(x => x.card === h.card) === i) : kind === 'hearts' ? H.advise(S.hand, S.g.trick, S.g.broken, !S.g.tricks, []) : kind === 'sevens' ? V.advise(S.hand, S.g.piles) : P.advise(S.hand, S.g.table, []); }
+      if (kind === 'eights' && !playable().length) { toast('沒有牌可以出，請抽牌'); return; }
+      if (!hints) { hintAt = 0; hints = kind === 'eights' ? E.advise(S.hand, S.g.top, S.g.suit) : kind === 'nines' ? N.advise(S.hand, S.g.total, S.g.out, S.you).filter((h, i, a) => a.findIndex(x => x.card === h.card) === i) : kind === 'hearts' ? H.advise(S.hand, S.g.trick, S.g.broken, !S.g.tricks, []) : kind === 'sevens' ? V.advise(S.hand, S.g.piles) : P.advise(S.hand, S.g.table, []); }
       selected.clear();
       choose(hints[hintAt++ % hints.length].card);
       return;
@@ -987,6 +1027,7 @@
   $('playBtn').onclick = () => {
     if (kind === 'bluff' && passing()) { bluffReact('catch'); return; }
     if (kind === 'bluff' && S.g.rank === null) { askRank(); return; }
+    if (kind === 'eights' && E.wild([...selected][0])) { askSuit(); return; }
     if (kind === 'thirteen') { $('playBtn').disabled = true; selected.clear(); sendMsg({ t: 'pick', cards: cut(layout), turnId: S.turnId }); return; }
     if (kind === 'twentyone') jackDo('hit'); else playCard();
   };
@@ -1025,6 +1066,7 @@
         if (x.note.shots.length) cards.append(el('b', '', `打槍 ${x.note.shots.map(i => (i === S.you ? '你' : r.rows[i].name)).join('、')}`));
         x = { ...x, hand: [] };
       } else if (kind === 'bluff') cards.textContent = x.pts ? `剩 ${x.pts} 張 ` : '出完了';
+      else if (kind === 'eights') cards.textContent = x.hand.length ? `剩 ${x.pts} 點 ` : '出完了';
       else if (kind === 'twentyone') {
         const d = B.total(S.g.dealer.cards);
         cards.append(x.note === 'banker' ? `莊家 ${d > 21 ? '爆牌' : `${d} 點`} ` : `${{ blackjack: '黑傑克', bust: '爆牌' }[x.note] || `${x.pts} 點`}，押 ${S.g.bets[x.seat]} `);
