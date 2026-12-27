@@ -224,21 +224,12 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #suitDlg { width: min(400px, calc(100vw - 24px)); text-align: center; }
 #suitBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #suitBtns button { padding: 6px 4px; height: auto; } #suitBtns b { display: block; font-size: 34px; line-height: 1.1; } #suitBtns small { font-weight: 400; }
 #suitBtns .red b { color: var(--red); } #suitBtns button.real { border: 2px solid #8a5a00; background: #fbe7b0; }
-/* 海盜搶寶 */
-#played.pirate { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
-.prize, .slots { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.sum { min-width: 3.4em; text-align: center; line-height: 1.1; } .sum small { display: block; font-size: 14px; } .sum b { font-size: clamp(22px, calc(var(--ch) * var(--s, 1) * .62), 46px); line-height: 1; font-variant-numeric: tabular-nums; }
-.sum.gold { color: var(--gold); } .sum.boom { color: #ff8d80; }
-.next { opacity: .75; } .next small { display: block; text-align: center; font-size: 12px; line-height: 1.3; color: var(--muted); } .next .card { --h: calc(var(--ch) * var(--s, 1) * .72); margin: 0 auto; }
-.slots { align-items: flex-start; } .pslot { min-width: 0; } .pslot small { display: block; text-align: center; font-size: 12px; line-height: 18px; max-width: calc(var(--ch) * var(--s, 1) * .7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.pslot .card.new { animation: pop .28s ease-out; }
-.pslot .card.hit { outline: 3px solid var(--gold); outline-offset: 1px; } .pslot .card.lose { outline-color: #ff6a55; }
-.pslot .card em { position: absolute; left: 4%; bottom: 3%; z-index: 1; font-style: normal; font-weight: 800; font-size: 12px; line-height: 1.35; padding: 0 .3em; border-radius: 4px; background: var(--gold); color: #2a1c00; white-space: nowrap; letter-spacing: 0; }
-.pslot .card em.clash { bottom: auto; left: auto; right: 4%; top: 3%; background: #ff6a55; color: #fff; }
-#dblBtn[aria-pressed=true] { background: var(--gold); color: #2a1c00; border-color: #fff; }
+/* 海盜合約：選要贏幾輪 */
+#played.bidding { display: grid; grid-template-columns: repeat(7, minmax(0, 52px)); gap: 6px; width: 100%; justify-content: center; min-height: 0; }
+.bidding button { padding: 0; min-height: 0; height: min(52px, 11dvh, 12vw); font-size: 20px; font-variant-numeric: tabular-nums; }
+.bidding button[aria-pressed=true] { background: var(--gold); color: #2a1c00; border-color: #fff; opacity: 1; }
 
 @media (orientation: landscape) {
-  #played.pirate { flex-direction: row; gap: 18px; }
   #rankBtns { grid-template-columns: repeat(7, minmax(0, 1fr)); } #rankBtns button { height: 46px; } #rankDlg { width: min(520px, calc(100vw - 24px)); }
   #game:not([data-kind=bigtwo]) { grid-template: "top center right" auto "left center right" minmax(0, 1fr) "bar bar bar" auto "hand hand hand" auto / clamp(104px, 19vw, 150px) minmax(0, 1fr) clamp(104px, 19vw, 150px); }
   #game:not([data-kind=bigtwo]) .top { min-width: 0; width: 100%; }
@@ -291,7 +282,7 @@ dialog ul { margin: 0; padding-left: 20px; }
 #toast { position: fixed; z-index: 9; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); background: #0c1626ee; border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; font-weight: 700; text-align: center; max-width: 90vw; pointer-events: none; }
 
 /* 九九的點數在正中間，橫拿時訊息改放右上角，不要蓋住 */
-@media (orientation: landscape) { #game:is([data-kind=nines], [data-kind=twentyone], [data-kind=bluff], [data-kind=pirate], [data-kind=eights]):not([hidden]) ~ #toast { left: auto; right: calc(max(8px, env(safe-area-inset-right)) + 52px); transform: none; padding: 8px 12px; font-size: 15px; max-width: 30vw; } }
+@media (orientation: landscape) { #game:is([data-kind=nines], [data-kind=twentyone], [data-kind=bluff], [data-kind=contract], [data-kind=eights]):not([hidden]) ~ #toast { left: auto; right: calc(max(8px, env(safe-area-inset-right)) + 52px); transform: none; padding: 8px 12px; font-size: 15px; max-width: 30vw; } }
 
 /* 直拿手機也能玩 */
 @media (orientation: portrait) {

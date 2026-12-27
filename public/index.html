@@ -47,9 +47,9 @@
       <span class="fan"><i class="back"></i><i class="back"></i><i class="red">8<br>♥&#xFE0E;</i></span>
       <b>吹牛</b><small>蓋著出，可以說謊</small>
     </button>
-    <button class="pick" data-kind="pirate">
-      <span class="fan"><i class="red">9<br>♦&#xFE0E;</i><i class="">Q<br>♠&#xFE0E;</i></span>
-      <b>海盜搶寶</b><small>搶寶物，躲炸彈</small>
+    <button class="pick" data-kind="contract">
+      <span class="fan"><i class="">A<br>♠&#xFE0E;</i><i class="red">K<br>♥&#xFE0E;</i><i class="">Q<br>♣&#xFE0E;</i></span>
+      <b>海盜合約</b><small>說到就要做到</small>
     </button>
     <button class="pick" data-kind="eights">
       <span class="fan"><i class="red">8<br>♦&#xFE0E;</i><i class="">8<br>♣&#xFE0E;</i></span>
@@ -296,24 +296,27 @@
   <h3>其他</h3>
   <p>每次 30 秒。逾時由電腦代出，只會出真的牌或 Pass。斷線時由電腦代打。</p>
   </section>
-  <section data-rules="pirate">
+  <section data-rules="contract">
   <h3>目標</h3>
-  <p>搶到寶物、躲開炸彈，10 輪之後分數最高。</p>
-  <h3>怎麼玩</h3>
+  <p>先宣告這一局要贏幾輪，再剛好做到。多贏、少贏都會扣分。</p>
+  <h3>宣告</h3>
+  <p>每人 13 張牌，一共打 13 輪。看完牌，大家同時選 0 到 13，都選好才公開。</p>
+  <h3>出牌</h3>
   <ul>
-    <li>每人 10 張牌。每一輪翻開一張，大家同時蓋一張牌，再一起打開。K 最大、A 最小，花色不比大小</li>
-    <li>紅色是寶物：出最大的人拿走，加分</li>
-    <li>黑色是炸彈：出最小的人被炸，扣分</li>
-    <li>分數照翻開的牌面算，J、Q、K 是 10 分，A 是 1 分。每局固定 6 張寶物、4 顆炸彈，下一張會先露出來</li>
+    <li>每輪各出一張，要跟第一個人的花色。A 最大、2 最小</li>
+    <li>沒有那個花色時，可以出任何牌。出黑桃叫「砍」，黑桃贏過其他三個花色</li>
+    <li>有黑桃就比黑桃，沒有就比第一個人的花色，最大的人贏這一輪，並由他先出下一輪</li>
   </ul>
-  <h3>撞牌</h3>
-  <p>出一樣點數的人互相抵銷，由剩下的人比。如果全部抵銷，這張就留到下一輪，分數加在一起：合計是正的就搶，負的就躲。</p>
-  <h3>海盜旗</h3>
-  <p>每人一局可以用一次，出牌前先按「海盜旗」，翻開才會讓別人知道。這一輪你的得分或扣分變兩倍；沒拿到也沒被炸，就等於白用了。</p>
   <h3>計分</h3>
-  <p>照 10 輪的總分排名，得 3、2、1、0 分，同分同名次。</p>
+  <p>剛好達到：10 分，再加宣告數字的 2 倍。例如宣告 3 輪又剛好贏 3 輪，得 16 分。沒有剛好：每差一輪扣 3 分。宣告 0 而且一輪都沒贏，得 10 分。</p>
+  <h3>小技巧</h3>
+  <ul>
+    <li>A、K 和長的黑桃通常會贏；只有一兩張的花色，出完就能用黑桃砍</li>
+    <li>大家宣告的總數比 13 多，就會搶著贏；比 13 少，就會有人被迫多贏</li>
+    <li>記住哪些大牌出過了。已經贏夠時，先把大牌丟在別人會贏的那一輪</li>
+  </ul>
   <h3>其他</h3>
-  <p>每次 30 秒，逾時或斷線由電腦代出。</p>
+  <p>每次 30 秒，逾時或斷線由電腦代選、代出。</p>
   </section>
   <section data-rules="eights">
   <h3>目標</h3>
@@ -365,7 +368,7 @@
 <script src="master.js"></script>
 <script src="twentyone.js"></script>
 <script src="bluff.js"></script>
-<script src="pirate.js"></script>
+<script src="contract.js"></script>
 <script src="eights.js"></script>
 <script src="engine.js"></script>
 <script src="peerjs.min.js"></script>

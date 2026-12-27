@@ -1,4 +1,4 @@
-# 撲克牌：大老二、撿紅點、排七、九九、傷心小棧、二十一點、吹牛、海盜搶寶、瘋狂八點（可安裝成 App）
+# 撲克牌：大老二、撿紅點、排七、九九、傷心小棧、二十一點、吹牛、海盜合約、瘋狂八點（可安裝成 App）
 
 **https://cnshow2025.github.io/Bigtwo/**
 
@@ -111,13 +111,12 @@
 - 大家都 Pass，這疊牌拿掉，由最後出牌的人重新開始。
 - 有人出完而且沒被抓到說謊就結束，照剩下的張數得 3、2、1、0 分。
 
-## 海盜搶寶規則
+## 海盜合約規則
 
-- 每人 10 張，共 10 輪。每輪翻開一張，大家同時蓋一張牌再一起打開（K 最大、A 最小）。固定 6 張寶物、4 顆炸彈，下一張會先露出來。
-- 紅色是寶物，出最大的人加分；黑色是炸彈，出最小的人扣分。分數照牌面，J、Q、K 是 10 分。
-- 撞牌：同點數的人互相抵銷，由剩下的人比；全部抵銷就留到下一輪一起算。
-- 海盜旗：每人一局一次，那一輪的得分或扣分變兩倍。
-- 照總分排名，得 3、2、1、0 分。
+- 每人 13 張。先看牌，大家同時宣告這一局要贏幾輪（0 到 13）。
+- 每輪各出一張，要跟第一個人的花色，A 最大。沒有那個花色時可以出任何牌，黑桃贏過其他花色。贏的人先出下一輪。
+- 剛好達到得 10 分加宣告的 2 倍；每差一輪扣 3 分。
+- 電腦只看自己的牌和已經出過的牌，試打很多種可能再出，不會偷看。
 
 ## 瘋狂八點規則
 
@@ -145,7 +144,7 @@
 - `public/sw.js`、`manifest.json`：安裝與離線。
 - `public/peerjs.min.js`：開源 WebRTC 連線程式 PeerJS（MIT 授權）。
 - `scripts/deploy.sh`：把 `public/` 上線到 GitHub Pages（`gh-pages` 分支）。
-- `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`、`twentyone.js`、`bluff.js`、`pirate.js`、`eights.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
+- `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`、`twentyone.js`、`bluff.js`、`contract.js`、`eights.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
 - `public/master.js`：大老二的「高手」電腦。
 - `public/index.html`、`style.css`、`game.js`、`sfx.js`：手機畫面、操作、音效。
 - `public/qrcode.js`：開源 QR code 程式（Kazuhiko Arase，MIT 授權）。
