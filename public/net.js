@@ -2,7 +2,7 @@
 //   lan   Termux 區域網路版，用 WebSocket 連伺服器
 //   host  房主：牌局核心就在這支手機裡跑；有房號時，朋友用 WebRTC（PeerJS）連進來
 //   guest 朋友：用房號連到房主的手機
-// cb：{ message(訊息), status(文字 或 null), room(房號或 null, 是否連上配對服務, 是否 1~9 都有人用), end(原因, 房間是不是結束了) }
+// cb：{ message(訊息), status(文字 或 null), room(房號或 null, 是否連上配對服務, 是否 1~9 都有人用), version(版本不同的朋友名字，自己是朋友時是 null, 對方是不是沒有版本號的舊版), end(原因, 房間是不是結束了) }
 window.Net = (() => {
   const PREFIX = 'cnshow-bigtwo-';
   const BEAT = 4000, LOST = 13000;   // 每 4 秒互相報到，13 秒沒消息就當作斷線
@@ -81,6 +81,12 @@ window.Net = (() => {
         if (m && m.t === 'ping') return send({ t: 'pong' });
         // 房主點到自己發的邀請連結：擋下來，不然會搶走自己的座位
         if (m && m.t === 'join' && m.token === joinMsg.token) return send({ t: 'self' });
+        if (m && m.t === 'join' && m.v !== joinMsg.v && !g.differs) {
+          g.differs = true;
+          g.old = !m.v;   // 很舊的版本不會自動更新，要請他自己重開
+          cb.version(String(m.name || '朋友').slice(0, 8), g.old);
+        }
+        if (m && m.t === 'join' && m.v) send({ t: 'v', v: joinMsg.v });
         if (!stopped) link.message(m);
       });
       c.on('close', () => drop(g));
@@ -117,7 +123,7 @@ window.Net = (() => {
     const beat = setInterval(() => {
       const now = Date.now(), slept = now - lastBeat > BEAT * 2;   // 剛從背景回來：先給大家時間報到
       lastBeat = now;
-      for (const g of [...guests]) { if (slept) g.last = now; else if (now - g.last > LOST) drop(g); }
+      for (const g of [...guests]) { if (slept) g.last = now; else if (now - g.last > LOST) drop(g); else if (g.old) { try { g.c.send({ t: 'error', msg: '你的 App 是舊版。請完全關掉，再打開一次' }); } catch {} } }
     }, BEAT);
 
     cb.room(known(), false);
@@ -162,6 +168,7 @@ window.Net = (() => {
           if (m.t === 'bye') return end('房主關閉了房間', true);
           if (m.t === 'self') return end('這支手機就是房主，請回到原本的畫面');
           if (m.t === 'replaced') return end('已在另一個分頁開啟');
+          if (m.t === 'v') { if (m.v !== joinMsg.v) cb.version(null, false); return; }
           ever = true;
           cb.status(null);
           cb.message(m);

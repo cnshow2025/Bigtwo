@@ -7,7 +7,7 @@ V=$(git rev-parse --short HEAD)
 URL=$(git remote get-url origin)
 D=$(mktemp -d)
 cp -R public/. "$D"
-sed -i "s/__VERSION__/$V/" "$D/sw.js"
+sed -i "s/__VERSION__/$V/" "$D/sw.js" "$D/config.js"
 touch "$D/.nojekyll"
 NAME=$(git config user.name); MAIL=$(git config user.email)
 cd "$D"

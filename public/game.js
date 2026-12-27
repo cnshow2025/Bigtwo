@@ -41,6 +41,10 @@
       if (m.t === 'error') toast(m.msg);
       else if (m.t === 'state') onState(m);
     },
+    version(name, old) {   // 兩支手機的版本不一樣
+      if (old) toast(`${name} 的 App 是舊版，畫面會不對。請他完全關掉 App，再打開一次`, 9000);
+      checkUpdate();       // 自己是舊的就會更新
+    },
     status(text) {   // 斷線提示一直留著，直到連上
       lostText = text;
       if (text) toast(text, 1e9); else if ($('toast').dataset.lost) $('toast').hidden = true;
@@ -946,7 +950,7 @@
     get() { try { return JSON.parse(sessionStorage.getItem('bigtwo.in')); } catch { return null; } },
     set(v) { try { if (v) sessionStorage.setItem('bigtwo.in', JSON.stringify(v)); else sessionStorage.removeItem('bigtwo.in'); } catch {} },
   };
-  const joinMsg = () => ({ t: 'join', name: store.get('name') || '', token });
+  const joinMsg = () => ({ t: 'join', name: store.get('name') || '', token, v: window.BIGTWO.version });
 
   function enter(how, arg) {
     if (net) return;
@@ -977,6 +981,7 @@
     step = null;
     $('lobby').hidden = $('game').hidden = true;
     showStart();
+    setTimeout(refresh, 1000);   // 等關閉房間的訊息送出去
   }
 
   function takeName() {
@@ -1016,6 +1021,28 @@
     window.close();
     setTimeout(() => { if (!window.closed && document.visibilityState === 'visible') toast('這裡無法自動關閉，請按返回鍵或滑掉 App', 4000); }, 500);
   };
+
+  // ===== 自動更新 =====
+  // 新版裝好就換上去。牌局在這支手機裡跑的時候（房主、和電腦打）不能重新整理，等離開後再換；朋友重新整理會自動連回來
+  const DRAFT = 'bigtwo.draft';
+  let stale = false, told = false;
+  function checkUpdate() {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+  }
+  function refresh() {
+    if (!stale) return;
+    if (mode === 'host' || mode === 'solo') {
+      if (!told) { told = true; toast('有新版本，離開牌局後會自動更新', 4000); }
+      return;
+    }
+    if ($('scoreDlg').open) return;   // 正在看最後排名，關掉後再換
+    if (!net && !$('join').hidden) {  // 正在輸入名字或房號：換完回到同一個畫面
+      try { sessionStorage.setItem(DRAFT, JSON.stringify({ byCode: $('mainBtns').hidden, kind, name: $('nameInput').value, room: $('roomInput').value })); } catch {}
+    }
+    stale = false;
+    location.reload();
+  }
+  $('scoreDlg').addEventListener('close', () => { if (!net) refresh(); });
 
   let invited = null;
   $('nameInput').value = store.get('name') || '';
@@ -1061,11 +1088,22 @@
     const was = session.get();
     if (was && !invited && store.get('name')) { if (was.mode !== 'guest') resume(); else if (window.Net.ROOM.test(was.room)) enter('guest', was.room); }
 
+    try {
+      const d = JSON.parse(sessionStorage.getItem(DRAFT));
+      sessionStorage.removeItem(DRAFT);
+      if (d && !net && d.kind in KIND) { kind = d.kind; $('nameInput').value = d.name; $('roomInput').value = d.room; showJoin(d.byCode); }
+    } catch {}
+
     // 安裝成 App
     let prompt = null;
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('installBtn').hidden = false; });
     addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
     $('installBtn').onclick = async () => { $('installBtn').hidden = true; if (prompt) { prompt.prompt(); prompt = null; } };
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) {
+      let had = !!navigator.serviceWorker.controller;   // 第一次安裝不用重新整理
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { stale = true; refresh(); } had = true; });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+    }
   }
 })();
