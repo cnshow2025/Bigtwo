@@ -1,9 +1,9 @@
-// 吹牛和十三張：規則、計分、保密、整局跑得完
+// 吹牛和海盜搶寶：規則、計分、保密、整局跑得完
 const test = require('node:test');
 const assert = require('node:assert');
 const R = require('../public/rules.js');
 const L = require('../public/bluff.js');
-const T = require('../public/thirteen.js');
+const T = require('../public/pirate.js');
 const { createGame } = require('../public/engine.js');
 const c = s => R.RANKS.indexOf(s.slice(1)) * 4 + 'CDHS'.indexOf(s[0]);
 const cs = s => s.split(' ').map(c);
@@ -70,43 +70,39 @@ test('吹牛：電腦對打都打得完，牌不會多也不會少', () => {
   console.log(`吹牛：一局中位數 ${len[N / 2]} 手，最長 ${most}；說謊 ${(100 * lies / claims).toFixed(0)}%，被抓 ${(100 * caught / claims).toFixed(0)}%`);
 });
 
-test('十三張：牌型大小', () => {
-  const up = ['CA DK H9 S7 C2', 'C3 D3 H4 S5 C7', 'C2 D2 H3 S3 C4', 'C2 D2 H2 S3 C4', 'CA D2 H3 S4 C5', 'C2 D3 H4 S5 C6', 'C10 DJ HQ SK CA', 'C2 C3 C4 C5 C7', 'CA CK CQ CJ C9', 'C2 D2 H2 S3 C3', 'C2 D2 H2 S2 C3', 'CA C2 C3 C4 C5', 'C10 CJ CQ CK CA'];
-  const p = up.map(x => T.power(cs(x)));
-  for (let i = 1; i < p.length; i++) assert(p[i] > p[i - 1], up[i]);
-  assert.equal(T.power(cs('CA DK H9')) < T.power(cs('C2 D2 H3')), true);
-  assert.equal(T.typeName(cs('C5 C6 C7')), '單張', '前面三張沒有順子和同花');
-  assert(T.legal([cs('CK DK H3'), cs('CA DA H4 S5 C6'), cs('C2 D3 H4 S5 C6')]));
-  assert(!T.legal([cs('CA DA H3'), cs('CK DK H4 S5 C6'), cs('C2 D3 H4 S5 C6')]));
+test('海盜搶寶：誰拿走、撞牌、海盜旗、全部撞牌留到下一輪', () => {
+  assert.equal(T.taker([13, 13, 7, 3], 9), 2);
+  assert.equal(T.taker([13, 2, 2, 5], -9), 3);
+  assert.equal(T.taker([5, 5, 9, 9], 9), -1);
+  assert.equal(T.taker([5, 5, 5, 1], 9), 3);
+  assert.deepEqual(cs('H9 DK CA SQ').map(T.worth), [9, 10, -1, -10]);
+  const g = { prize: cs('H9 S5 D3'), at: 0, pot: cs('H9'), flags: [true, true, true, true], score: [0, 0, 0, 0], seen: [], last: null, passing: { picks: [null, null, null, null] } };
+  const hands = [cs('CK C4 C2'), cs('DK D4 D2'), cs('C7 H4 H6'), cs('D7 S4 S3')];
+  const go = xs => xs.map(([s, f], i) => T.pick(g, hands, i, [c(s), f])).at(-1);
+  assert(T.pick(g, hands, 0, [c('DK'), false]).err); assert(T.pick(g, hands, 0, 5).err); assert(T.pick(g, hands, 0, [null]).err);
+  T.pick(g, hands, 0, [c('CK'), true]); assert(T.pick(g, hands, 0, [c('C4'), false]).err);
+  assert(!JSON.stringify(T.view(g, 1)).includes(`[${c('CK')},true]`), '別人看不到我出什麼'); assert.deepEqual(T.view(g, 0).mine, [c('CK'), true]);
+  T.pick(g, hands, 1, [c('DK'), false]); T.pick(g, hands, 2, [c('C7'), false]);
+  let r = T.pick(g, hands, 3, [c('D7'), false]);
+  assert.deepEqual([r.over, g.last.who, g.pot, g.flags[0]], [false, -1, cs('H9 S5'), false], '全撞，留到下一輪');
+  assert(T.pick(g, hands, 0, [c('C4'), true]).err, '旗子只能用一次');
+  r = go([['C4', false], ['D4', false], ['H6', true], ['S3', false]]);
+  assert.deepEqual([g.last.total, g.last.who, g.score], [4, 2, [0, 0, 8, 0]], '9 - 5 合計是正的，最大的拿，海盜旗兩倍');
+  r = go([['C2', false], ['D2', false], ['H4', false], ['S4', false]]);
+  assert(r.over); assert.deepEqual(T.finish(g).delta, [2, 2, 3, 2]);
 });
 
-test('十三張：最佳排法合法、比隨便排好；打槍 6 分；總和是 0', () => {
-  let win = 0;
-  for (let k = 0; k < 400; k++) {
-    const d = T.start(shuffle()), hands = d.hands, g = d.g;
-    // 0 號用最佳排法，其他人把最大的牌型放後面、其餘隨便放
-    const sets = hands.map((h, i) => {
-      const s = T.arrange(h);
-      assert(T.legal(s)); assert.deepEqual(s.flat().sort((a, b) => a - b), h.slice().sort((a, b) => a - b));
-      if (!i) return s;
-      for (let t = 0; t < 400; t++) { const x = shuffle().filter(c => h.includes(c)), q = [x.slice(0, 3), x.slice(3, 8), x.slice(8)]; if (T.legal(q)) return q; }
-      return s;
-    });
-    assert(T.pick(g, hands, 0, [sets[0][2], sets[0][1], sets[0][0]]).err);
-    assert(T.pick(g, hands, 0, sets[1]).err, '別人的牌');
-    assert(T.pick(g, hands, 0, [[1], 2, null]).err);
-    T.pick(g, hands, 0, sets[0]);
-    assert.equal(T.view(g, 1).mine, null); assert.equal(T.view(g, 1).sets, null);
-    let r; for (const i of [1, 2, 3]) r = T.pick(g, hands, i, sets[i]);
-    assert(r.over);
-    const f = T.finish(g);
-    assert.equal(f.delta.reduce((a, b) => a + b), 0);
-    win += f.delta[0];
+test('海盜搶寶：電腦打法合規則，明顯比亂出強，但運氣也占一半左右', () => {
+  let sum = 0; const N = 400;
+  for (let k = 0; k < N; k++) {
+    const { g, hands } = T.start(shuffle(), shuffle), me = k % 4; let r;
+    assert.equal(new Set([...hands.flat(), ...g.prize]).size, 50); assert.equal(g.prize.filter(T.red).length, 6);
+    do for (let i = 0; i < 4; i++) { r = T.pick(g, hands, i, i === me ? T.advisePick(hands[i], g, i) : [hands[i][Math.floor(Math.random() * hands[i].length)], g.flags[i] && Math.random() < 0.1]); assert(!r.err, r.err); } while (!r.over);
+    assert.equal(hands.flat().length, 0);
+    sum += T.finish(g).delta[me];
   }
-  assert(win > 400 * 3);
-  const p = x => x.map(s => T.power(cs(s)));
-  assert.equal(T.versus(p(['CA DA H3', 'C2 D3 H4 S5 C6', 'C2 C3 C4 C5 C7']), p(['CK DK H3', 'CA DA H4 S5 C6', 'C2 D3 H4 S5 C6'])).n, 6);
-  assert.equal(T.versus(p(['CA DA H3', 'C2 D3 H4 S5 C6', 'C2 C3 C4 C5 C7']), p(['CK DK H3', 'CA DA H4 S5 C6', 'D2 D3 D4 D5 D7'])).n, 2, '同樣大不算贏');
+  console.log(`海盜搶寶：會想的電腦平均 ${(sum / N).toFixed(2)} 分（亂出是 1.5）`);
+  assert(sum / N > 2 && sum / N < 2.6);
 });
 
 function room(kind) {
@@ -120,13 +116,15 @@ function room(kind) {
   return { S, link, game, until };
 }
 test('兩個遊戲在牌局核心裡都打得完，也不洩漏別人的牌', async () => {
-  for (const kind of ['bluff', 'thirteen']) {
+  for (const kind of ['bluff', 'pirate']) {
     const { S, link, game, until } = room(kind);
     link[0].message({ t: 'start' });
-    if (kind === 'thirteen') {
-      assert.equal(S[0].turnTime, 75);
-      link[0].message({ t: 'pick', cards: T.arrange(S[0].hand), turnId: S[0].turnId });
-      assert(S[0].g.mine); assert.equal(S[1].g.mine, null); assert.equal(S[1].g.sets, null);
+    if (kind === 'pirate') {
+      assert.deepEqual(S[0].g.passing.done, [false, false, true, true]);
+      link[0].message({ t: 'pick', cards: [S[0].hand[0], true], turnId: S[0].turnId });
+      assert(S[0].g.mine); assert.equal(S[1].g.mine, null); assert(!('prize' in S[1].g), '後面的寶物不外傳'); assert.equal(S[1].g.flags[0], true, '別人還不知道我插旗');
+      link[1].message({ t: 'pick', cards: [S[1].hand[0], false], turnId: S[1].turnId });
+      assert.equal(S[0].g.at, 1); assert.equal(S[0].hand.length, 9); assert.equal(S[0].g.last.flags[0], true);
     } else {
       await until(() => S[0].turn === 0 || S[0].phase === 'ended');
       if (S[0].phase === 'playing' && S[0].g.rank === null) {
@@ -142,4 +140,15 @@ test('兩個遊戲在牌局核心裡都打得完，也不洩漏別人的牌', as
     const again = createGame({ saved: JSON.parse(JSON.stringify(game.save())) }); again.stop();
     game.stop();
   }
+});
+
+test('已經拿掉的遊戲（十三張）的存檔：回到大廳，不會出錯', () => {
+  const people = [{ token: 'token-0000', name: 'P0', scores: { thirteen: 5, bigtwo: 3 } }];
+  const saved = { people, played: { thirteen: 2, bigtwo: 1 }, botScores: [{}, {}, {}, {}], seats: [0, 1, 2, 3].map(i => ({ token: i ? null : 'token-0000', bot: i > 0, hand: [1, 2, 3], passed: false })), kind: 'thirteen', g: { passing: { picks: [null, [], [], []] }, sets: null }, host: 'token-0000', phase: 'playing', round: 3, turn: -1, turnId: 9, table: null, shown: null, mustClub3: false, finished: [], result: null, evN: 5 };
+  let s;
+  const game = createGame({ saved }), link = game.attach({ send: m => { s = m; }, isOpen: () => true, close() {} });
+  link.message({ t: 'join', token: 'token-0000', name: 'P0' });
+  assert.deepEqual([s.kind, s.phase, s.boards.map(b => b.kind), s.seats[0].score], ['bigtwo', 'lobby', ['bigtwo'], 3]);
+  link.message({ t: 'start' }); assert.equal(s.hand.length, 13);
+  game.stop();
 });

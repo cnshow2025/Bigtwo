@@ -1,16 +1,15 @@
 // 牌局核心：座位、發牌、輪流、計時、計分、斷線代打。不管資料怎麼傳，所以兩種玩法共用：
 //   server.js（Termux，區域網路）和 net.js（PWA，房主的手機當伺服器）
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'), require('./twentyone.js'), require('./bluff.js'), require('./thirteen.js'), require('./eights.js'));
-  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master, root.TwentyOne, root.Bluff, root.Thirteen, root.Eights);
-})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master, TwentyOne, Bluff, Thirteen, Eights) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'), require('./twentyone.js'), require('./bluff.js'), require('./pirate.js'), require('./eights.js'));
+  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master, root.TwentyOne, root.Bluff, root.Pirate, root.Eights);
+})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master, TwentyOne, Bluff, Pirate, Eights) {
   // 所有遊戲共用座位、計時、分數、斷線處理。大老二的牌局寫在下面；其他遊戲照同一套介面寫在自己的檔案：
   //   start 發牌、move 出牌、finish 結算、view 大家看得到的資料、auto 電腦出牌、slow 電腦要想多久（倍數）
-  //   傷心小棧、二十一點、十三張多一個 pick：四個人同時選（傳給別人的牌、要押多少、怎麼排）
+  //   傷心小棧、二十一點、海盜搶寶多一個 pick：四個人同時選（傳給別人的牌、要押多少、出哪張）。海盜搶寶每一輪都要選
   //   吹牛出完牌後有一小段時間（g.hold），其他人都可以 react（抓、放過）；時間到就 settle
-  //   long：限時是平常的幾倍
   //   二十一點有 STAKE：每個人一開始就有的分數，用完會補
-  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts, twentyone: TwentyOne, bluff: Bluff, thirteen: Thirteen, eights: Eights };
+  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts, twentyone: TwentyOne, bluff: Bluff, pirate: Pirate, eights: Eights };
   // 遊戲參數（毫秒）
   const DEFAULTS = {
     TURN_TIME: 30000,   // 每手限時
@@ -59,7 +58,7 @@
     let result = null;
     let ev = { n: 0 };          // 最近發生的事，給手機播音效和動畫
     let turnTimer = null, holdTimers = [];
-    const limit = () => (g && g.hold ? HOLD : TURN_TIME * (g && MODS[kind].long || 1));   // 現在這一步的限時
+    const limit = () => (g && g.hold ? HOLD : TURN_TIME);   // 現在這一步的限時
 
     const online = p => !!p && !!p.conn && p.conn.isOpen();
     const anyOnline = () => [...people.values()].some(online);
@@ -153,9 +152,7 @@
         const first = d.first === null ? round % 4 : d.first;   // 撿紅點、九九輪流當第一家
         round++;
         if (g.passing) {
-          const hands = seats.map(s => s.hand);
-          let r = null;
-          seats.forEach((s, i) => { if (s.bot && g.passing && !g.passing.picks[i]) r = mod.pick(g, hands, i, mod.advisePick(s.hand, g, i)); });
+          const hands = seats.map(s => s.hand), r = botsPick(hands);
           if (r && r.done) return picked(r, hands);   // 只有電腦要選（真人當莊家時）
         }
         beginTurn(g.passing ? -1 : first);
@@ -249,11 +246,18 @@
       picked(r, hands);
       return null;
     }
+    function botsPick(hands) {
+      let r = null;
+      seats.forEach((s, i) => { if (s.bot && g.passing && !g.passing.picks[i]) r = MODS[kind].pick(g, hands, i, MODS[kind].advisePick(hands[i], g, i)); });
+      return r;
+    }
     // 大家都選好了
     function picked(r, hands) {
       seats.forEach((s, i) => { s.hand = hands[i]; });
       event('swap', -1);
-      if (r.over) endMod(); else beginTurn(r.first);
+      if (r.over) return endMod();
+      if (g.passing) botsPick(hands);   // 海盜搶寶：馬上開始下一輪
+      beginTurn(r.first);
     }
     function autoPick(who) {
       seats.forEach((s, i) => { if (g && g.passing && !g.passing.picks[i] && who(s)) doPick(i, MODS[kind].advisePick(s.hand, g, i, !s.bot)); });
@@ -519,6 +523,11 @@
       d.seats.forEach((s, i) => Object.assign(seats[i], { person: people.get(s.token) || null, bot: s.bot, hand: s.hand, passed: s.passed }));
       host = people.get(d.host) || null;
       kind = d.kind || 'bigtwo';
+      if (!Object.hasOwn(MODS, kind)) {   // 已經拿掉的遊戲：回到大廳，換成大老二
+        kind = 'bigtwo';
+        d = { ...d, g: null, phase: 'lobby', turn: -1, table: null, shown: null, result: null };
+        for (const s of seats) Object.assign(s, { bot: false, hand: [], passed: false });
+      }
       level = d.level === 'master' ? 'master' : 'normal';
       banker = d.banker === 'turn' ? 'turn' : 'bot';
       gone = d.gone || [];
