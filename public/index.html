@@ -70,7 +70,7 @@
   <form id="joinForm" autocomplete="off">
     <label for="nameInput">你的名字</label>
     <input id="nameInput" maxlength="8" placeholder="最多 8 個字">
-    <div class="levels" id="joinLevels" role="group" data-web></div>
+    <div class="levels" id="joinLevels" data-web></div>
     <button id="lanBtn" class="primary" type="submit" data-lan>進入大廳</button>
     <div class="pair" id="mainBtns" data-web>
       <button id="soloBtn" type="button">和電腦打</button>
@@ -90,7 +90,7 @@
   <div id="kindTabs" role="group" aria-label="選遊戲"></div>
   <div id="lobbySeats"></div>
   <p id="roomLine" hidden></p>
-  <div class="levels" id="lobbyLevels" role="group"></div>
+  <div class="levels" id="lobbyLevels"></div>
   <p class="note" id="lobbyNote"></p>
   <div class="row">
     <button id="startBtn" class="primary">開始</button>
@@ -209,6 +209,13 @@
   <h3>計分</h3>
   <p>有人出完牌後，其他人繼續打，直到剩一個人有牌。照名次得分：第一名 3 分、第二名 2 分、第三名 1 分、第四名 0 分。</p>
   <p>出完牌的人最後那手沒有人壓時，由他的下一家先出。</p>
+  <h3>兩人一隊</h3>
+  <ul>
+    <li>開始前可以選「兩人一隊」，坐對面的是隊友。牌型和大小都不變，看不到隊友的牌</li>
+    <li>第一名那隊得分，兩個人一樣多：隊友第二名各 3 分、第三名各 2 分、第四名各 1 分。另一隊 0 分</li>
+    <li>有一隊兩個人都出完，這局就結束</li>
+    <li>你出完的最後一手沒有人壓時，由隊友接著先出</li>
+  </ul>
   </section>
   <section data-rules="nines">
   <h3>怎麼玩</h3>

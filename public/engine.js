@@ -20,6 +20,7 @@
     SEAT_HOLD: 20000,   // 大廳裡斷線後座位（和房主）保留多久
   };
   const RANK_SCORE = [3, 2, 1, 0];   // 大老二：第一名到第四名各得幾分
+  const mateOf = i => (i + 2) % 4;    // 大老二兩人一隊：對面是隊友
   const BOT_NAMES = ['阿福', '小梅', '老陳', '阿珠'];
 
   // 0 ~ n-1 的公平亂數
@@ -29,7 +30,7 @@
     return a[0] % n;
   }
 
-  // opts.kind：一開始玩哪個遊戲；opts.level：大老二電腦的程度；opts.banker：二十一點誰當莊家；opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
+  // opts.kind：一開始玩哪個遊戲；opts.level：大老二電腦的程度；opts.team：大老二兩人一隊；opts.banker：二十一點誰當莊家；opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
   function createGame(opts = {}) {
     const { TURN_TIME, BOT_DELAY, AWAY_DELAY, HOLD, SEAT_HOLD } = { ...DEFAULTS, ...opts.config };
 
@@ -42,6 +43,7 @@
     let host = null;            // person
     let kind = opts.kind in MODS ? opts.kind : 'bigtwo';   // 現在玩哪個遊戲
     let level = opts.level === 'master' ? 'master' : 'normal';   // 大老二電腦的程度：普通、高手
+    let team = !!opts.team;                              // 大老二兩人一隊，對面是隊友
     let banker = opts.banker === 'turn' ? 'turn' : 'bot';        // 二十一點的莊家：電腦、輪流
     let gone = [];              // 大老二這一局已經出過的牌，給高手電腦記牌
     let g = null;               // 大老二以外的遊戲，牌局資料放這裡
@@ -88,7 +90,7 @@
     function stateFor(p) {
       const you = seatOf(p);
       return {
-        t: 'state', kind, level, banker, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
+        t: 'state', kind, level, team, banker, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
         seats: seats.map((s, i) => ({
           taken: !!s.person || s.bot, name: s.person || s.bot ? nameOf(i) : '', bot: s.bot, online: s.bot || online(s.person),
           count: s.hand.length, passed: s.passed, score: s.person || s.bot ? scoreOf(i) : 0,
@@ -226,7 +228,7 @@
     function masterTurn() {
       thinkTurn(Master.think({
         hand: seats[turn].hand, table, must: mustClub3 ? R.CLUB3 : null, seat: turn,
-        counts: seats.map(s => s.hand.length), passed: seats.map(s => s.passed), gone,
+        counts: seats.map(s => s.hand.length), passed: seats.map(s => s.passed), gone, team, finished,
       }), cards => { if (cards) doPlay(turn, cards); else doPass(turn); });
     }
     // mind：{ step(毫秒) 想一小段，想完回傳 true；best() 目前最好的出法 }
@@ -318,8 +320,7 @@
 
     function autoPlay() {
       if (g) return autoMove(false);
-      const others = seats.filter((_, i) => i !== turn).map(s => s.hand.length);
-      const a = R.advise(seats[turn].hand, table, mustClub3 ? R.CLUB3 : null, others);
+      const a = R.adviseSeat(seats[turn].hand, table, mustClub3 ? R.CLUB3 : null, seats.map(s => s.hand.length), turn, team);
       if (a.pass) doPass(turn);
       else doPlay(turn, a.plays[0].cards);
     }
@@ -345,7 +346,7 @@
         if (R.legalPlays(o.hand, table).length) top = false; else o.passed = true;
       });
       event('play', seat, { type: p.type, left: s.hand.length, place: s.hand.length ? 0 : finished.length, top, timeout: !!timeout });
-      if (finished.length === 3) endRound();   // 剩一個人還有牌，名次就定了
+      if (finished.length === 3 || (team && finished.includes(seat) && finished.includes(mateOf(seat)))) endRound();   // 剩一個人還有牌，或有一隊都出完了
       else advance(seat);
       return null;
     }
@@ -362,7 +363,8 @@
       const done = i => finished.includes(i);
       let next = from;
       do next = (next + 1) % 4; while (next !== table.seat && (seats[next].passed || done(next)));
-      if (next === table.seat) {   // 其他人都 Pass 了：這一輪結束，由他重新先出；他已經出完的話，由下一家先出
+      if (next === table.seat) {   // 其他人都 Pass 了：這一輪結束，由他重新先出；他已經出完的話，由下一家先出（兩人一隊時由隊友先出）
+        if (team && done(next)) { next = mateOf(next); ev.relay = next; }   // 給手機顯示「隊友接著先出」
         while (done(next)) next = (next + 1) % 4;
         table = null;
         for (const s of seats) s.passed = false;
@@ -374,12 +376,14 @@
       clearTimeout(turnTimer);
       phase = 'ended';
       turn = -1;
-      finished.push([0, 1, 2, 3].find(i => !finished.includes(i)));
-      const winner = finished[0], delta = seats.map((_, i) => RANK_SCORE[finished.indexOf(i)]);
+      finished.push(...[0, 1, 2, 3].filter(i => !finished.includes(i)).sort((a, b) => seats[a].hand.length - seats[b].hand.length));
+      const winner = finished[0], winners = team ? [winner, mateOf(winner)] : [winner];
+      // 兩人一隊：第一名的隊友是第 2、3、4 名，兩個人各得 3、2、1 分；另一隊 0 分
+      const delta = seats.map((_, i) => (!team ? RANK_SCORE[finished.indexOf(i)] : winners.includes(i) ? 4 - finished.indexOf(mateOf(winner)) : 0));
       delta.forEach((n, i) => addScore(i, n));
       played[kind] = (played[kind] || 0) + 1;
       result = {
-        winner, winners: [winner],
+        winner, winners,
         rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: s.hand.length, hand: s.hand, pts: finished.indexOf(i) + 1, delta: delta[i], total: scoreOf(i) })),
       };
       event('end', winner);
@@ -473,6 +477,11 @@
             level = m.level;
             broadcast();
             break;
+          case 'team':   // 房主在大廳選大老二各自打或兩人一隊
+            if (me !== host || phase !== 'lobby' || typeof m.team !== 'boolean') return;
+            team = m.team;
+            broadcast();
+            break;
           case 'banker':   // 房主在大廳選二十一點誰當莊家
             if (me !== host || phase !== 'lobby' || (m.banker !== 'bot' && m.banker !== 'turn')) return;
             banker = m.banker;
@@ -518,7 +527,7 @@
       return {
         people: [...people.values()].map(p => ({ token: p.token, name: p.name, scores: p.scores })),
         seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed })),
-        played, botScores, kind, level, banker, gone, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
+        played, botScores, kind, level, team, banker, gone, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
       };
     }
     function load(d) {
@@ -532,6 +541,7 @@
         for (const s of seats) Object.assign(s, { bot: false, hand: [], passed: false });
       }
       level = d.level === 'master' ? 'master' : 'normal';
+      team = !!d.team;
       banker = d.banker === 'turn' ? 'turn' : 'bot';
       gone = d.gone || [];
       finished = d.finished || [];

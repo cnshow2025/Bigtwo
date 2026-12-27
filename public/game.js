@@ -139,6 +139,7 @@
       if (ev.place) { Sfx.win(); toast(`${ev.seat === S.you ? '你' : name} 出完了，第 ${ev.place} 名！`, 2400); }
       if (ev.left === 1) { Sfx.last(); toast(`${name} 剩最後一張！`); }
     }
+    if (ev.relay >= 0 && !ev.top) toast(ev.relay === S.you ? '沒人壓隊友的牌，換你先出' : `沒人壓，由${isMate(ev.relay) ? '隊友' : ''} ${S.seats[ev.relay].name} 接著先出`, 2200);
     if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast(kind === 'twentyone' ? '時間到，由電腦決定' : '時間到，由電腦代出');
     else if (ev.timeout && ev.seat === S.you) toast(ev.kind === 'pass' ? '時間到，自動 Pass' : '時間到，自動出最小的牌');
     if (ev.kind === 'end') setTimeout(() => { if (S && S.result) ((kind === 'twentyone' ? S.you >= 0 && S.result.rows[S.you].delta >= 0 : S.result.winners.includes(S.you)) ? Sfx.win : Sfx.lose)(); }, kind === 'twentyone' ? revealTime() : kind === 'bluff' && S.g.reveal ? 2800 : { redten: 2000, nines: 1200, hearts: 1600, contract: 1600 }[kind] || 0);
@@ -148,18 +149,31 @@
   let level = store.get('level') === 'master' ? 'master' : 'normal';
   let banker = store.get('banker') === 'turn' ? 'turn' : 'bot';   // 二十一點誰當莊家
   // 開始前的選項：大老二選電腦的程度，二十一點選莊家，其他遊戲沒有
+  let team = store.get('team') === '1';   // 大老二兩人一隊（對面是隊友）
   const hasLevels = k => k === 'bigtwo' || k === 'twentyone';
+  // now：現在選的 { level, team, banker }；pick(哪一項, 選了什麼)
   function drawLevels(id, k, now, pick) {
-    const jack = k === 'twentyone';
-    $(id).setAttribute('aria-label', jack ? '誰當莊家' : '電腦程度');
-    $(id).replaceChildren(el('span', '', jack ? '莊家' : '電腦'), ...(jack ? [['bot', '電腦'], ['turn', '輪流']] : [['normal', '普通'], ['master', '高手']]).map(([v, name]) => {
-      const b = el('button', '', name);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', v === now);
-      b.onclick = () => { if (jack) banker = v; else level = v; store.set(jack ? 'banker' : 'level', v); pick(v); };
-      return b;
-    }));
+    const group = (key, label, title, list, save) => {
+      const box = el('div', 'opt');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', title);
+      box.append(el('span', '', label), ...list.map(([v, name]) => {
+        const b = el('button', '', name);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', v === now[key]);
+        b.onclick = () => { save(v); pick(key, v); };
+        return b;
+      }));
+      return box;
+    };
+    $(id).replaceChildren(...(k === 'twentyone' ? [group('banker', '莊家', '誰當莊家', [['bot', '電腦'], ['turn', '輪流']], v => { banker = v; store.set('banker', v); })] : [
+      group('team', '玩法', '各自打或兩人一隊', [[false, '各自打'], [true, '兩人一隊']], v => { team = v; store.set('team', v ? '1' : '0'); }),
+      group('level', '電腦', '電腦程度', [['normal', '普通'], ['master', '高手']], v => { level = v; store.set('level', v); }),
+    ]));
   }
+  // 兩人一隊：這個座位是不是和下方的人同隊
+  const teamed = () => kind === 'bigtwo' && !!S.team;
+  const isMate = i => teamed() && S.you >= 0 && i === (S.you + 2) % 4;
 
   // ===== 大廳 =====
   function drawLobby() {
@@ -179,9 +193,9 @@
     $('lobbySeats').replaceChildren(desk, ...[2, 3, 1, 0].map(pos => {
       const i = (base() + pos) % 4;
       const s = S.seats[i];
-      const b = el('button', 'lseat' + (s.taken ? '' : ' empty') + (i === S.you ? ' mine' : '') + ` at${pos}`);
+      const b = el('button', 'lseat' + (s.taken ? '' : ' empty') + (i === S.you ? ' mine' : '') + (teamed() ? (pos % 2 ? ' foes' : ' allies') : '') + ` at${pos}`);
       b.append(el('b', s.taken && [...s.name].length > 4 ? 'long' : '', s.taken ? s.name : '空位'));
-      const info = !s.taken ? (S.you < 0 ? '點這裡坐下' : '電腦補位') : !s.online ? '離線' : [i === S.hostSeat && '房主', i === S.you && '你', `${s.score} 分`].filter(Boolean).join(' · ');
+      const info = !s.taken ? (S.you < 0 ? '點這裡坐下' : isMate(i) ? '電腦當隊友' : '電腦補位') : !s.online ? '離線' : [isMate(i) && '隊友', i === S.hostSeat && '房主', i === S.you && '你', `${s.score} 分`].filter(Boolean).join(' · ');
       b.append(el('small', '', info));
       b.disabled = false;
       b.onclick = () => { if (!s.taken) sendMsg({ t: 'sit', seat: i }); };
@@ -193,8 +207,7 @@
       (!S.isHost && S.kind === 'twentyone' ? (S.banker === 'turn' ? ' 輪流當莊家。' : ' 電腦當莊家。') : '') +
       (S.waiting.length ? ` 候補：${S.waiting.join('、')}` : '');
     $('lobbyLevels').hidden = !S.isHost || !hasLevels(S.kind);
-    if (S.kind === 'twentyone') drawLevels('lobbyLevels', S.kind, S.banker, v => sendMsg({ t: 'banker', banker: v }));
-    else drawLevels('lobbyLevels', S.kind, S.level, v => sendMsg({ t: 'level', level: v }));
+    drawLevels('lobbyLevels', S.kind, S, (key, v) => sendMsg({ t: key, [key]: v }));
     $('startBtn').hidden = $('resetBtn').hidden = !S.isHost;
     $('inviteBtn').hidden = mode === 'solo';
     $('inviteBtn').disabled = !LAN && !room;
@@ -274,11 +287,13 @@
       box.classList.toggle('turn', wait);
       box.classList.toggle('passed', (s.passed && !place) || out >= 0);
       box.classList.toggle('done', place > 0);
+      box.classList.toggle('ally', isMate(i));
       const aim = aiming() && i !== S.you && out < 0;   // 九九出 5：點這個人指定他
       box.classList.toggle('aim', aim);
       box.onclick = aim ? () => playCard({ to: i }) : null;
       const who = el('div', 'who');
       who.append(el('b', '', s.name));
+      if (isMate(i)) who.firstChild.prepend(el('i', 'tag', '隊友'));
       const now = kind === 'bluff' ? (passing() ? (passing().seat === i ? '剛出牌' : passing().done[i] ? '放過' : '考慮中') : `${s.score} 分`) : kind === 'contract' ? contractNote(i) : kind === 'twentyone' ? jackNote(i) : kind === 'redten' ? `撿到 ${S.g.pts[i]} 分` : kind === 'sevens' ? `蓋 ${S.g.covered[i]} 張` : out >= 0 ? `第 ${4 - out} 名出局` : kind === 'nines' ? (aim ? '點我指定' : `${s.score} 分`) :
         passing() ? (S.g.passing.done[i] ? '選好了' : '選牌中') : kind === 'hearts' ? `吃 ${S.g.pts[i]} 分` : `${s.bot ? '電腦 · ' : ''}${s.score} 分`;
       who.append(el('small', '', place ? `第 ${place} 名` : s.passed ? 'Pass' : !s.online ? (kind === 'bigtwo' ? '離線，電腦代打' : '離線代打') : now));
@@ -757,7 +772,7 @@
     const msg = $('msg'), name = S.turn >= 0 ? S.seats[S.turn].name : '';
     let text = '';
     if (S.phase === 'playing') {
-      const on = S.table ? `${S.table.seat === S.you ? '你' : S.seats[S.table.seat].name}的${R.TYPE_NAME[S.table.type]}` : '';
+      const on = S.table ? `${S.table.seat === S.you ? '你' : isMate(S.table.seat) ? '隊友' : S.seats[S.table.seat].name}的${R.TYPE_NAME[S.table.type]}` : '';
       if (mine) {
         if (selected.size && !p) text = '這不是可以出的牌型';
         else if (S.mustClub3 && !(p && selected.has(R.CLUB3))) text = '你先出，要包含梅花 3';
@@ -914,7 +929,7 @@
 
   function getHints() {
     if (!hints) {
-      hints = R.advise(S.hand, S.table, must(), S.seats.filter((_, i) => i !== S.you).map(s => s.count));
+      hints = R.adviseSeat(S.hand, S.table, must(), S.seats.map(s => s.count), S.you, S.team);
       hintAt = 0;
       // 同牌型、同點數的只留最好的一種，連按時不會一直看到差不多的牌
       const seen = new Set();
@@ -961,7 +976,7 @@
     const h = getHints();
     selected.clear();
     if (h.plays.length) {
-      if (h.pass && hintAt === 0) toast('可以壓，但先 Pass 留牌可能比較好');
+      if (h.pass && hintAt === 0) toast(S.table && isMate(S.table.seat) ? '這是隊友的牌，可以 Pass 讓他' : '可以壓，但先 Pass 留牌可能比較好');
       for (const c of h.plays[hintAt++ % h.plays.length].cards) selected.add(c);
     }
     drawHand();
@@ -1011,6 +1026,7 @@
     const wins = r.winners || [r.winner];
     const mineRow = kind === 'twentyone' && S.you >= 0 ? r.rows[S.you] : null;
     if (kind === 'twentyone') $('endTitle').textContent = !mineRow ? '這局結束' : mineRow.delta > 0 ? `你贏了 ${mineRow.delta} 分！` : mineRow.delta < 0 ? `你輸了 ${-mineRow.delta} 分` : '不輸不贏';
+    else if (teamed()) $('endTitle').textContent = S.you < 0 ? `${wins.map(i => r.rows[i].name).join('、')} 贏了這局` : wins.includes(S.you) ? '你們這隊贏了！' : '對手贏了這局';
     else $('endTitle').textContent = wins.length === 1 && wins[0] === S.you ? '你贏了！' : kind === 'bigtwo' && S.you >= 0 ? `你是第 ${r.rows[S.you].pts} 名` : `${wins.map(i => (i === S.you ? '你' : r.rows[i].name)).join('、')} 贏了這局`;
     $('endRows').replaceChildren(...r.rows.slice().sort((a, b) => b.delta - a.delta).map(x => {
       const row = el('div', 'erow' + ((kind === 'twentyone' ? x.delta > 0 : wins.includes(x.seat)) ? ' win' : '')), cards = el('div', 'left-cards');
@@ -1024,9 +1040,10 @@
       else if (kind === 'nines') cards.textContent = x.pts === 1 ? '留到最後' : `第 ${x.pts} 名`;
       else if (kind === 'hearts') cards.textContent = r.moon === x.seat ? '全部吃到！' : x.hand.length ? '吃到 ' : '沒有吃到分數';
       else if (kind === 'sevens') cards.textContent = x.hand.length ? '蓋了 ' : '沒有蓋牌';
+      else if (teamed()) cards.textContent = x.left ? '剩 ' : `第 ${x.pts} 名`;   // 有一隊都出完就結束，還有牌的人不分名次
       else cards.textContent = `第 ${x.pts} 名${x.left ? '，剩 ' : ''}`;
       for (const c of x.hand) cards.append(el(R.suit(c) === 1 || R.suit(c) === 2 ? 'i' : 'span', '', R.SUITS[R.suit(c)] + '\uFE0E' + R.RANKS[R.rank(c)]), ' ');
-      row.append(el('b', '', x.name + (x.seat === S.you ? '（你）' : '')), cards, el('div', 'delta', sign(x.delta)), el('div', 'total', `共 ${x.total}`));
+      row.append(el('b', '', x.name + (x.seat === S.you ? '（你）' : isMate(x.seat) ? '（隊友）' : '')), cards, el('div', 'delta', sign(x.delta)), el('div', 'total', `共 ${x.total}`));
       return row;
     }));
     if (kind === 'twentyone' && S.g.dealer.seat < 0) {   // 電腦莊家的牌放在第一行
@@ -1152,7 +1169,7 @@
     if (net) return;
     mode = how;
     if (how === 'lan') net = window.Net.lan(joinMsg(), callbacks);
-    if (how === 'solo' || how === 'host') net = window.Net.host(joinMsg(), callbacks, { online: how === 'host', saved: arg, kind, level, banker });
+    if (how === 'solo' || how === 'host') net = window.Net.host(joinMsg(), callbacks, { online: how === 'host', saved: arg, kind, level, team, banker });
     if (how === 'guest') {
       room = arg;
       store.set('room', arg);
@@ -1202,7 +1219,7 @@
     $('joinTitle').textContent = byCode ? '加入房間' : KIND[kind];
     $('mainBtns').hidden = byCode;
     $('guestBtns').hidden = !byCode;
-    const levels = () => drawLevels('joinLevels', kind, kind === 'twentyone' ? banker : level, levels);
+    const levels = () => drawLevels('joinLevels', kind, { level, team, banker }, levels);
     $('joinLevels').hidden = byCode || !hasLevels(kind);
     levels();
     show('join');

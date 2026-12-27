@@ -126,6 +126,30 @@
     return { plays: legal, pass: !!table && legal[0].score > now + slack };
   }
 
+  // 從座位來看該怎麼出。counts：四家剩幾張；team：兩人一隊，對面是隊友
+  function adviseSeat(hand, table, must, counts, seat, team) {
+    if (!team) return advise(hand, table, must, counts.filter((_, i) => i !== seat));
+    const mate = (seat + 2) % 4, foes = [counts[(seat + 1) % 4], counts[(seat + 3) % 4]];
+    const a = advise(hand, table, must, foes), top = a.plays[0];
+    if (!top || top.cards.length === hand.length) return a;   // 沒得出，或一手就能出完
+    if (!table) {
+      // 隊友剩一張、對手還沒快出完：出小單張送他
+      if (counts[mate] === 1 && Math.min(...foes.filter(n => n)) > 1) {
+        const low = a.plays.filter(p => p.type === 'single').sort((x, y) => x.key - y.key)[0];
+        if (low) a.plays = [low, ...a.plays.filter(p => p !== low)];
+      }
+      return a;
+    }
+    if (table.seat !== mate) return a;
+    // 桌上是隊友的牌：通常讓他。下一家可能就要出完時幫忙擋；很小的單張、對子可以順便出
+    const n = table.cards.length, next = counts[(seat + 1) % 4];
+    const guard = next === n && n <= 2 && rank(table.key) < 10;
+    const cheap = n <= 2 && rank(table.key) < 6 && rank(top.key) < 10 && counts[mate] > 3;
+    if (!guard && !(cheap && !a.pass)) a.pass = true;
+    else if (guard) a.pass = false;
+    return a;
+  }
+
   // 最佳排法：把手牌拆成最省手數的組合，同樣手數時把大牌留在外面單獨用
   // 回傳一組一組的牌：五張的在前，再來對子、單張，各自由小到大
   function arrange(hand) {
@@ -165,5 +189,5 @@
     return [...five, ...pairs, ...singles];
   }
 
-  return { RANKS, SUITS, TYPE_NAME, CLUB3, SPADE2, rank, suit, classify, beats, legalPlays, advise, arrange };
+  return { RANKS, SUITS, TYPE_NAME, CLUB3, SPADE2, rank, suit, classify, beats, legalPlays, advise, adviseSeat, arrange };
 });

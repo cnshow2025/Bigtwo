@@ -130,15 +130,37 @@
     return pair >= 0 ? pair : one >= 0 ? one : five >= 0 ? five : big;
   }
 
+  // 兩人一隊時，桌上是隊友的牌：能一手出完就出；下一家快出完就擋；只有很小的牌才順便出，其他都讓他
+  function help(gs, t, k, nextLeft, mateLeft) {
+    let pick = -1, top = -1;
+    for (let i = 0; i < gs.length; i++) {
+      const g = gs[i];
+      if (g.t !== t || g.k <= k) { if (gs.length === 1 && over(g, t, k)) return i; continue; }
+      if (pick < 0 || g.k < gs[pick].k) pick = i;
+      if (top < 0 || g.k > gs[top].k) top = i;
+    }
+    if (pick < 0) return -1;
+    if (gs.length === 1) return pick;
+    if (t < 2 && nextLeft === t + 1 && k < 40) return top;
+    return t < 2 && k < 24 && gs[pick].k < 40 && mateLeft > 3 ? pick : -1;
+  }
+  // 隊友剩一張：出最小的單張送他；沒有單張回傳 -1
+  function feed(gs) {
+    let one = -1;
+    for (let i = 0; i < gs.length; i++) if (gs[i].t === 0 && (one < 0 || gs[i].k < gs[one].k)) one = i;
+    return one >= 0 && gs[one].k < 32 ? one : -1;
+  }
+
   // 從某個局面快速打到底，回傳 me 的名次分。gs：四家的牌組（會被改掉）；left：四家剩幾張
-  function playout(gs, left, passed, me, turn, owner, t, k, done, random) {
+  // team：兩人一隊，對面是隊友；first：第一個出完的座位（還沒有就是 -1）。回傳我們這隊贏（正）或輸（負）幾分
+  function playout(gs, left, passed, me, turn, owner, t, k, done, random, team, first) {
     for (let guard = 0; guard < 400; guard++) {
       let danger = 13;
-      for (let i = 0; i < 4; i++) if (i !== turn && left[i] && left[i] < danger) danger = left[i];
+      for (let i = 0; i < 4; i++) if (i !== turn && left[i] && left[i] < danger && !(team && i === (turn ^ 2))) danger = left[i];
       const mine = gs[turn];
       let next = (turn + 1) & 3;
       let i;
-      if (t < 0) { let nx = next; while (!left[nx]) nx = (nx + 1) & 3; i = lead(mine, left[nx], random()); } else i = follow(mine, t, k, danger);
+      if (t < 0) { let nx = next; while (!left[nx]) nx = (nx + 1) & 3; i = team && left[turn ^ 2] === 1 && danger > 1 ? feed(mine) : -1; if (i < 0) i = lead(mine, left[nx], random()); } else if (team && owner === (turn ^ 2)) i = help(mine, t, k, left[next], left[owner]); else i = follow(mine, t, k, danger);
       if (i === -1) passed |= 1 << turn;
       else {
         if (i === -2) {
@@ -152,23 +174,29 @@
         }
         owner = turn;
         if (!left[turn]) {
-          if (turn === me) return SCORE[done];
-          if (++done === 3) return 0;
+          if (team) {
+            done++;
+            if (first < 0) first = turn;
+            else if (turn === (first ^ 2) || done === 3) { const pts = turn === (first ^ 2) ? 5 - done : 1; return ((first ^ me) & 1) ? -pts : pts; }
+          } else {
+            if (turn === me) return SCORE[done];
+            if (++done === 3) return 0;
+          }
         }
       }
       while (next !== owner && ((passed >> next & 1) || !left[next])) next = (next + 1) & 3;
-      if (next === owner) { while (!left[next]) next = (next + 1) & 3; t = -1; passed = 0; }
+      if (next === owner) { if (team && !left[next]) next ^= 2; while (!left[next]) next = (next + 1) & 3; t = -1; passed = 0; }
       turn = next;
     }
     return 0;
   }
 
   // ===== 選牌 =====
-  // v：{ hand, table, must, seat, counts, passed, gone }，全部是看得到的資訊
+  // v：{ hand, table, must, seat, counts, passed, gone, team, finished }，全部是看得到的資訊
   // 回傳 { step, best }：step(毫秒) 想一小段時間，想完回傳 true；best() 目前最好的出法，null = Pass
   function think(v, opts = {}) {
     const random = opts.random || Math.random, MAX = opts.samples || 900, KEEP = 14;
-    const { hand, table, seat, counts } = v;
+    const { hand, table, seat, counts } = v, team = !!v.team, first0 = team && v.finished.length ? v.finished[0] : -1;
     const legal = R.legalPlays(hand, table, v.must);
     const win = legal.find(p => p.cards.length === hand.length);
     const fixed = x => ({ step: () => true, best: () => x, samples: 0 });
@@ -214,8 +242,8 @@
         let passed = passed0, owner = owner0, t, k, next = (seat + 1) & 3;
         if (a.p) { left[seat] = a.rest.length; owner = seat; t = T[a.p.type]; k = a.p.key; } else { passed |= 1 << seat; t = T[table.type]; k = table.key; }
         while (next !== owner && ((passed >> next & 1) || !left[next])) next = (next + 1) & 3;
-        if (next === owner) { while (!left[next]) next = (next + 1) & 3; t = -1; passed = 0; }
-        a.sum += playout(gs, left, passed, seat, next, owner, t, k, done0, random);
+        if (next === owner) { if (team && !left[next]) next ^= 2; while (!left[next]) next = (next + 1) & 3; t = -1; passed = 0; }
+        a.sum += playout(gs, left, passed, seat, next, owner, t, k, done0, random, team, first0);
         a.n++;
       }
     }

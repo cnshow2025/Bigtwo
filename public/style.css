@@ -39,7 +39,8 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #joinForm { display: grid; gap: 8px; width: min(300px, 100%); }
 #joinForm button { height: 48px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-.levels { display: flex; align-items: center; justify-content: center; gap: 0; }
+.levels { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; }
+.opt { display: flex; align-items: center; }
 .levels span { color: var(--muted); margin-right: 12px; }
 .levels button { flex: 0 0 84px; height: 44px; min-width: 0; padding: 0; background: var(--cloth); border-radius: 12px 0 0 12px; }
 .levels button + button { border-left: 0; border-radius: 0 12px 12px 0; }
@@ -71,7 +72,9 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 .lseat b.long { font-size: 14px; line-height: 1.12; white-space: normal; overflow-wrap: anywhere; }
 .lseat small { flex: none; line-height: 1.25; color: var(--muted); font-weight: 400; }
 .lseat.mine { border: 2px solid var(--gold); }
-.lseat.empty { border-style: dashed; background: none; }
+.lseat.allies { background: #1d5a63; } .lseat.foes { background: #5a3050; }
+.lseat.empty.allies { background: #1d5a6366; } .lseat.empty.foes { background: #5a305066; }
+.lseat.empty { border-style: dashed; } .lseat.empty:not(.allies):not(.foes) { background: none; }
 /* 橫拿：左邊是桌子，右邊是房號和按鈕 */
 @media (orientation: landscape) {
   #lobby:not([hidden]) { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 340px); justify-content: center; align-content: safe center; align-items: center; gap: 8px 24px; }
@@ -97,6 +100,7 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 .left, .right { align-self: end; margin-bottom: 4px; flex-direction: column; gap: 2px; padding: 8px 6px 10px; }
 .who { min-width: 0; line-height: 1.25; }
 .left .who, .right .who { text-align: center; max-width: 100%; }
+.opp.ally { background: #1d5a63; } .tag { font-style: normal; font-size: 12px; padding: 0 5px; margin-right: 5px; border-radius: 5px; background: #bfeef2; color: #0c3238; }
 .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .who small { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .count { flex: none; min-width: 34px; height: 40px; padding: 0 4px; display: grid; place-items: center; border-radius: 5px; background: var(--paper); color: var(--ink); font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -344,3 +348,10 @@ dialog ul { margin: 0; padding-left: 20px; }
   #played { min-height: calc(var(--ch) * .6); --s: .6; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* 小螢幕：玩法和電腦程度排在同一行 */
+@media (orientation: landscape) and (max-height: 340px), (orientation: portrait) and (max-width: 380px) {
+  .levels { flex-wrap: nowrap; gap: 8px; }
+  .levels button { flex-basis: 66px; font-size: 14px; }
+  .opt:not(:only-child) span { display: none; }
+}
+@media (orientation: landscape) and (max-width: 600px) { .levels button { flex-basis: 60px; padding: 0 !important; font-size: 13px !important; } }
