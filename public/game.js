@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const R = window.Rules, Sfx = window.Sfx, P = window.RedTen, V = window.Sevens, N = window.Nines, H = window.Hearts;
-  const KIND = { bigtwo: '大老二', redten: '撿紅點', sevens: '排七', nines: '九九', hearts: '傷心小棧' };
+  const R = window.Rules, Sfx = window.Sfx, P = window.RedTen, V = window.Sevens, N = window.Nines, H = window.Hearts, B = window.TwentyOne;
+  const KIND = { bigtwo: '大老二', redten: '撿紅點', sevens: '排七', nines: '九九', hearts: '傷心小棧', twentyone: '二十一點' };
   const store = {
     get(k) { try { return localStorage.getItem('bigtwo.' + k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem('bigtwo.' + k, v); } catch {} },
@@ -95,7 +95,7 @@
       if (navigator.vibrate) navigator.vibrate(60);
     }
     lastTurnId = m.turnId;
-    if (m.phase === 'ended') setTimeout(showEnd, !fresh ? 0 : { redten: 2300, nines: 1500, hearts: 1900 }[m.kind] || 900);
+    if (m.phase === 'ended') setTimeout(showEnd, !fresh ? 0 : m.kind === 'twentyone' ? revealTime() + 1300 : { redten: 2300, nines: 1500, hearts: 1900 }[m.kind] || 900);
   }
 
   function react(ev) {
@@ -111,6 +111,12 @@
       if (S.g && S.g.total === 99 && S.g.last.from !== 99) Sfx.bomb();
       if (e.gone.length) { Sfx.last(); toast(`${e.gone.map(i => (i === S.you ? '你' : S.seats[i].name)).join('、')} 出局！`, 2200); }
     }
+    if (ev.kind === 'deal' && S.g && S.g.refilled && S.g.refilled.length) toast(`${S.g.refilled.map(i => (i === S.you ? '你' : S.seats[i].name)).join('、')} 分數不夠押，補 100 分`, 2600);
+    if (e.kind === 'draw') {
+      if (e.what === 'stand') Sfx.pass(); else Sfx.play(1);
+      const who = S.g.last.seat === S.you ? '你' : S.seats[S.g.last.seat].name;
+      if (e.bust) { Sfx.last(); toast(`${who} 爆牌了！`); } else if (e.what === 'double') toast(`${who} 加倍！`);
+    }
     if (e.kind === 'trick') { Sfx.play(1); if (e.pts) setTimeout(() => (e.pts >= 13 ? Sfx.bomb : Sfx.take)(false), 350); }
     if (ev.kind === 'play') {
       const bomb = ev.type === 'four' || ev.type === 'sf';
@@ -119,19 +125,24 @@
       if (ev.place) { Sfx.win(); toast(`${ev.seat === S.you ? '你' : name} 出完了，第 ${ev.place} 名！`, 2400); }
       if (ev.left === 1) { Sfx.last(); toast(`${name} 剩最後一張！`); }
     }
-    if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast('時間到，由電腦代出');
+    if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast(kind === 'twentyone' ? '時間到，由電腦決定' : '時間到，由電腦代出');
     else if (ev.timeout && ev.seat === S.you) toast(ev.kind === 'pass' ? '時間到，自動 Pass' : '時間到，自動出最小的牌');
-    if (ev.kind === 'end') setTimeout(() => { if (S && S.result) (S.result.winners.includes(S.you) ? Sfx.win : Sfx.lose)(); }, { redten: 2000, nines: 1200, hearts: 1600 }[kind] || 0);
+    if (ev.kind === 'end') setTimeout(() => { if (S && S.result) ((kind === 'twentyone' ? S.you >= 0 && S.result.rows[S.you].delta >= 0 : S.result.winners.includes(S.you)) ? Sfx.win : Sfx.lose)(); }, kind === 'twentyone' ? revealTime() : { redten: 2000, nines: 1200, hearts: 1600 }[kind] || 0);
   }
 
   // 大老二電腦的程度：開始前選，記在手機裡
   let level = store.get('level') === 'master' ? 'master' : 'normal';
-  function drawLevels(id, now, pick) {
-    $(id).replaceChildren(el('span', '', '電腦'), ...[['normal', '普通'], ['master', '高手']].map(([v, name]) => {
+  let banker = store.get('banker') === 'turn' ? 'turn' : 'bot';   // 二十一點誰當莊家
+  // 開始前的選項：大老二選電腦的程度，二十一點選莊家，其他遊戲沒有
+  const hasLevels = k => k === 'bigtwo' || k === 'twentyone';
+  function drawLevels(id, k, now, pick) {
+    const jack = k === 'twentyone';
+    $(id).setAttribute('aria-label', jack ? '誰當莊家' : '電腦程度');
+    $(id).replaceChildren(el('span', '', jack ? '莊家' : '電腦'), ...(jack ? [['bot', '電腦'], ['turn', '輪流']] : [['normal', '普通'], ['master', '高手']]).map(([v, name]) => {
       const b = el('button', '', name);
       b.type = 'button';
       b.setAttribute('aria-pressed', v === now);
-      b.onclick = () => { level = v; store.set('level', v); pick(v); };
+      b.onclick = () => { if (jack) banker = v; else level = v; store.set(jack ? 'banker' : 'level', v); pick(v); };
       return b;
     }));
   }
@@ -165,9 +176,11 @@
     const host = S.hostSeat >= 0 ? S.seats[S.hostSeat].name : '房主';
     $('lobbyNote').textContent = (S.isHost ? '空位會由電腦補上，一個人也能開始。' : `等 ${host} 開始。點空位可以換座位。`) +
       (!S.isHost && S.kind === 'bigtwo' && S.level === 'master' ? ' 電腦是高手。' : '') +
+      (!S.isHost && S.kind === 'twentyone' ? (S.banker === 'turn' ? ' 輪流當莊家。' : ' 電腦當莊家。') : '') +
       (S.waiting.length ? ` 候補：${S.waiting.join('、')}` : '');
-    $('lobbyLevels').hidden = !S.isHost || S.kind !== 'bigtwo';
-    drawLevels('lobbyLevels', S.level, v => sendMsg({ t: 'level', level: v }));
+    $('lobbyLevels').hidden = !S.isHost || !hasLevels(S.kind);
+    if (S.kind === 'twentyone') drawLevels('lobbyLevels', S.kind, S.banker, v => sendMsg({ t: 'banker', banker: v }));
+    else drawLevels('lobbyLevels', S.kind, S.level, v => sendMsg({ t: 'level', level: v }));
     $('startBtn').hidden = $('resetBtn').hidden = !S.isHost;
     $('inviteBtn').hidden = mode === 'solo';
     $('inviteBtn').disabled = !LAN && !room;
@@ -196,7 +209,7 @@
     fitBoard();
   }
   // 直拿看中間剩下的高度夠不夠放牌，橫拿看會不會碰到左家；依序試：完整、緊湊、一行、不顯示
-  const ROOM = { bigtwo: 135, redten: 170, sevens: 225, nines: 190, hearts: 190 };
+  const ROOM = { bigtwo: 135, redten: 170, sevens: 225, nines: 190, hearts: 190, twentyone: 185 };
   function fitBoard() {
     const b = $('board'), tall = matchMedia('(orientation: portrait)').matches, left = document.querySelector('.left');
     const fits = need => (tall ? $('center').clientHeight >= need : b.getBoundingClientRect().bottom <= left.getBoundingClientRect().top - 3);
@@ -210,7 +223,7 @@
     $('scoreNote').textContent = note;
     $('scoreRows').replaceChildren(...boards.map(b => {
       const box = el('section', 'board');
-      box.append(el('h3', '', `${KIND[b.kind]}　已打 ${b.played} 局`), ...ranked(b.rows).map(r => rankRow({ ...r, name: r.name + (r.you ? '（你）' : '') })));
+      box.append(el('h3', '', `${KIND[b.kind]}　已打 ${b.played} 局`), ...ranked(b.rows).map(r => rankRow({ ...r, name: r.name + (r.you ? '（你）' : '') + (r.refill ? `（補 ${r.refill} 次）` : '') })));
       return box;
     }));
     $('scoreOk').textContent = ok;
@@ -235,8 +248,8 @@
   const base = () => (S.you >= 0 ? S.you : 0);           // 自己永遠在下方；旁觀者看 0 號座位的角度
   const posOf = seat => (seat - base() + 4) % 4;
   const myTurn = () => S.phase === 'playing' && S.you >= 0 && S.turn === S.you;
-  // 傷心小棧傳牌：四個人同時選，沒有輪到誰
-  const passing = () => (S.phase === 'playing' && kind === 'hearts' && S.g.passing) || null;
+  // 傷心小棧傳牌、二十一點下注：四個人同時選，沒有輪到誰
+  const passing = () => (S.phase === 'playing' && (kind === 'hearts' || kind === 'twentyone') && S.g.passing) || null;
   const picking = () => !!passing() && S.you >= 0 && !S.g.passing.done[S.you];
 
   function drawSeats() {
@@ -252,11 +265,11 @@
       box.onclick = aim ? () => playCard({ to: i }) : null;
       const who = el('div', 'who');
       who.append(el('b', '', s.name));
-      const now = kind === 'redten' ? `撿到 ${S.g.pts[i]} 分` : kind === 'sevens' ? `蓋 ${S.g.covered[i]} 張` : out >= 0 ? `第 ${4 - out} 名出局` : kind === 'nines' ? (aim ? '點我指定' : `${s.score} 分`) :
+      const now = kind === 'twentyone' ? jackNote(i) : kind === 'redten' ? `撿到 ${S.g.pts[i]} 分` : kind === 'sevens' ? `蓋 ${S.g.covered[i]} 張` : out >= 0 ? `第 ${4 - out} 名出局` : kind === 'nines' ? (aim ? '點我指定' : `${s.score} 分`) :
         passing() ? (S.g.passing.done[i] ? '選好了' : '選牌中') : kind === 'hearts' ? `吃 ${S.g.pts[i]} 分` : `${s.bot ? '電腦 · ' : ''}${s.score} 分`;
       who.append(el('small', '', place ? `第 ${place} 名` : s.passed ? 'Pass' : !s.online ? (kind === 'bigtwo' ? '離線，電腦代打' : '離線代打') : now));
       const kids = [who];
-      if (i !== S.you) {
+      if (i !== S.you && kind !== 'twentyone') {
         const n = el('div', 'count' + (kind === 'bigtwo' && s.count <= 2 && s.count > 0 ? ' low' : ''), s.count);
         n.setAttribute('aria-label', `剩 ${s.count} 張`);
         kids.unshift(n);
@@ -274,11 +287,12 @@
     else if (kind === 'sevens') drawSevens(fresh);
     else if (kind === 'nines') drawNines(fresh);
     else if (kind === 'hearts') drawHearts(fresh);
+    else if (kind === 'twentyone') drawJack(fresh);
     else drawPlayed(fresh);
-    drawHand();
+    drawHand(fresh);
     const h = $('hand');
     h.classList.remove('deal');
-    if (fresh && S.ev.kind === 'deal') { void h.offsetWidth; h.classList.add('deal'); }
+    if (fresh && S.ev.kind === (kind === 'twentyone' ? 'swap' : 'deal')) { void h.offsetWidth; h.classList.add('deal'); }
     drawActions();
     $('toLobbyBtn').hidden = !S.isHost;
   }
@@ -420,7 +434,124 @@
     } else lay(trick, -1, fresh && S.ev.kind === 'throw');
   }
 
-  function drawHand() {
+  // ===== 二十一點：上面是莊家，下面是其他三家的牌；自己的牌在最下面 =====
+  function jackNote(i) {
+    const g = S.g, p = g.passing;
+    if (i === g.dealer.seat) return '莊家';
+    if (p) return p.done[i] ? `押 ${g.bets[i]} 分` : i === S.you ? `有 ${g.chips[i]} 分` : '下注中';
+    return i === S.you ? `${B.total(g.hands[i])} 點・押 ${g.bets[i]}` : `押 ${g.bets[i]} 分`;
+  }
+  // 莊家翻牌的動畫要多久：先翻蓋著的牌，再一張一張拿
+  const revealTime = () => (S.g ? 800 * (S.g.dealer.cards.length - 1) : 0);
+  function drawJack(fresh) {
+    stepTimers.forEach(clearTimeout);
+    stepTimers = [];
+    step = null;
+    const { dealer, hands, last } = S.g, n = dealer.cards.length;
+    const hit = fresh && last && last.what !== 'stand' && ['draw', 'end'].includes(S.ev.kind) ? last.seat : -1;
+    if (fresh && S.ev.kind === 'end') {
+      const name = dealer.seat < 0 ? '莊家' : dealer.seat === S.you ? '你' : S.seats[dealer.seat].name;
+      layJack(1, hit);
+      step = `${name}翻牌`;
+      for (let k = 2; k <= n; k++) stepTimers.push(setTimeout(() => {
+        const t = B.total(dealer.cards.slice(0, k));
+        step = k < n ? `${name} ${t} 點，要再拿` : t > 21 ? `${name} ${t} 點，爆牌！` : B.natural(dealer.cards) ? `${name}黑傑克！` : `${name} ${t} 點`;
+        layJack(k, -1, true);
+        Sfx.play(1);
+        drawActions();
+      }, 800 * (k - 1)));
+      return;
+    }
+    layJack(n, hit);
+    // show：莊家打開幾張；hitSeat：剛拿牌的人
+    function layJack(show, hitSeat, pop) {
+      const box = $('played'), hole = n && show < 2;
+      box.className = 'jack';
+      const spot = (cls, name, pts, cards, isNew, extra) => {
+        const e = el('div', cls), row = el('div', 'jcards'), cap = el('small');
+        cap.append(el('span', '', name), el('b', '', pts));
+        cards.forEach((c, i) => { const x = cardEl(c); if (isNew && i === cards.length - 1) x.classList.add('new'); row.append(x); });
+        if (extra) row.append(extra);
+        e.append(cap, row);
+        return e;
+      };
+      const seen = dealer.cards.slice(0, show);
+      const back = hole ? el('div', 'card back') : null;
+      if (back) back.setAttribute('aria-label', '蓋著的牌');
+      const who = dealer.seat < 0 ? '莊家' : `莊家 ${dealer.seat === S.you ? '你' : S.seats[dealer.seat].name}`;
+      const others = [3, 2, 1].map(pos => (base() + pos) % 4).filter(i => i !== dealer.seat);
+      box.replaceChildren(
+        spot('banker', who, n && !hole ? `${B.total(seen)} 點` : '', seen, pop, back),
+        ...(n ? others.map(i => {
+          const t = B.total(hands[i]);
+          const e = spot('spot' + (t > 21 ? ' bust' : '') + (S.turn === i ? ' on' : ''), S.seats[i].name, t > 21 ? '爆牌' : B.natural(hands[i]) ? '黑傑克' : `${t} 點`, hands[i], i === hitSeat);
+          return e;
+        }) : []));
+      box.style.setProperty('--n', others.length);
+      box.classList.toggle('empty', !n);
+      fitJack();
+    }
+  }
+  // 依中間的空間決定牌的大小；張數多的那一家自己重疊
+  function fitJack() {
+    const box = $('played'), H = $('center').clientHeight - $('msg').offsetHeight - 8, ch = $('hand').clientHeight - 16;
+    if (matchMedia('(orientation: landscape)').matches) {   // 橫拿：莊家和其他三家排成一排，一格至少放得下兩張
+      const spot = box.querySelector('.spot') || box.firstChild, s = Math.min(0.9, (H - 22) / ch, (spot.clientWidth / 2 - 3) / 0.7 / ch).toFixed(3);
+      box.style.setProperty('--s', s);
+      box.style.setProperty('--s2', s);
+    } else {
+      const room = Math.max(60, H - 44);   // 兩行名字
+      box.style.setProperty('--s', Math.min(0.8, room * 0.56 / ch).toFixed(3));
+      box.style.setProperty('--s2', Math.min(0.62, room * 0.44 / ch).toFixed(3));
+    }
+    box.querySelectorAll('.jcards').forEach(r => {
+      const n = r.children.length, w = n && parseFloat(getComputedStyle(r.firstChild).width), W = r.getBoundingClientRect().width;
+      r.style.setProperty('--gap', `${n > 1 ? Math.min(4, (W - w * n) / (n - 1)) : 0}px`);
+    });
+  }
+  function drawJackHand(fresh) {
+    const cards = S.g.hands[base()] || [];
+    $('hand').replaceChildren(...cards.map((c, i) => {
+      const slot = el('div', 'slot' + (i === cards.length - 1 ? ' end' : '')), b = cardEl(c);
+      slot.style.setProperty('--i', i);
+      slot.append(b);
+      return slot;
+    }));
+    if (fresh && S.g.last && S.g.last.seat === base() && S.g.last.what !== 'stand' && ['draw', 'end'].includes(S.ev.kind)) $('hand').lastChild.firstChild.classList.add('new');
+  }
+  function drawJackActions() {
+    const g = S.g, bet = passing(), mine = myTurn();
+    for (const id of ['sortBtn', 'bestBtn']) $(id).hidden = true;
+    for (const id of ['hintBtn', 'passBtn', 'playBtn', 'dblBtn']) $(id).hidden = !!bet;
+    $('actions').hidden = S.you < 0 || S.you === g.dealer.seat;
+    $('bets').hidden = !bet;
+    if (bet) $('bets').replaceChildren(...B.BETS.map(n => {
+      const b = el('button', S.g.bets[S.you] === n ? 'primary' : '', `押 ${n}`);
+      b.disabled = !picking() || n > g.chips[S.you];
+      b.onclick = () => { $('bets').querySelectorAll('button').forEach(x => { x.disabled = true; }); sendMsg({ t: 'pick', cards: n, turnId: S.turnId }); };
+      return b;
+    }));
+    $('passBtn').textContent = '停牌';
+    $('playBtn').textContent = '要牌';
+    $('passBtn').disabled = $('playBtn').disabled = $('hintBtn').disabled = !mine;
+    $('dblBtn').disabled = !mine || g.hands[S.you].length !== 2 || g.chips[S.you] < g.bets[S.you] * 2;
+    let text = '';
+    if (S.phase === 'playing') {
+      const me = S.you >= 0 ? g.hands[S.you] : [], t = B.total(me);
+      if (bet) text = S.you < 0 ? '大家正在下注' : S.you === g.dealer.seat ? '這局你當莊家，等大家下注' : picking() ? `你有 ${g.chips[S.you]} 分，要押多少？` : `押了 ${g.bets[S.you]} 分，等其他人`;
+      else if (mine) text = `你 ${B.count(me).soft && t < 21 ? `${t - 10} 或 ${t}` : t} 點，要牌還是停牌？`;
+      else text = `輪到 ${S.seats[S.turn].name}`;
+      if (!bet && !mine && S.you >= 0 && S.you !== g.dealer.seat) text += t > 21 ? '，你爆牌了' : B.natural(me) ? '，你是黑傑克！' : '';
+      if (!bet && S.you >= 0 && S.you === g.dealer.seat) text += '，最後由你翻牌';
+      if (S.you < 0) text += '（旁觀中，下一局有電腦或空位就能加入）';
+    }
+    $('msg').textContent = step || text;
+    $('msg').classList.toggle('mine', (mine || picking()) && !step);
+    fitJack();
+  }
+
+  function drawHand(fresh) {
+    if (kind === 'twentyone') return drawJackHand(fresh);
     if (drag && drag.on) return;   // 正在拖牌，放開後再重畫
     $('hand').classList.remove('deal');   // 發牌動畫只在剛發牌時播
     const val = kind === 'bigtwo' ? c => c : kind === 'hearts' ? c => H.val(c) * 4 + R.suit(c) : c => P.val(c) * 4 + R.suit(c);   // 傷心小棧 A 最大，其他遊戲 A 最小
@@ -446,6 +577,9 @@
   const pick = () => (selected.size ? R.classify([...selected]) : null);
 
   function drawActions() {
+    if (kind === 'twentyone') return drawJackActions();
+    $('sortBtn').hidden = $('hintBtn').hidden = $('playBtn').hidden = false;
+    $('bets').hidden = $('dblBtn').hidden = true;
     const big = kind === 'bigtwo';
     const two = kind === 'nines' && myTurn() && selected.size === 1 && N.twoWay([...selected][0]) ? (N.val([...selected][0]) === 10 ? 10 : 20) : 0;
     $('bestBtn').hidden = !big;
@@ -556,7 +690,7 @@
   let drag = null;   // { btn, id, x0, on, ... }
   $('hand').addEventListener('pointerdown', e => {
     const b = e.target.closest('.card');
-    if (!b || drag) return;
+    if (!b || drag || kind === 'twentyone') return;
     if (kind !== 'bigtwo') return choose(Number(b.dataset.c));
     drag = { btn: b, id: e.pointerId, x0: e.clientX, on: false };
   });
@@ -619,7 +753,14 @@
     }
     return hints;
   }
+  const jackDo = what => { for (const id of ['passBtn', 'playBtn', 'dblBtn']) $(id).disabled = true; sendMsg({ t: 'play', do: what, turnId: S.turnId }); };
+  $('dblBtn').onclick = () => jackDo('double');
   $('hintBtn').onclick = () => {
+    if (kind === 'twentyone') {
+      const h = S.g.hands[S.you], best = B.advise(h, S.g.dealer.cards[0], !$('dblBtn').disabled);
+      toast(`建議${{ hit: '要牌', stand: '停牌', double: '加倍' }[best]}`, 2600);
+      return;
+    }
     if (kind !== 'bigtwo') {
       if (passing()) { selected.clear(); for (const c of H.advisePick(S.hand)) selected.add(c); drawHand(); drawActions(); return; }
       if (!hints) { hintAt = 0; hints = kind === 'nines' ? N.advise(S.hand, S.g.total, S.g.out, S.you).filter((h, i, a) => a.findIndex(x => x.card === h.card) === i) : kind === 'hearts' ? H.advise(S.hand, S.g.trick, S.g.broken, !S.g.tricks, []) : kind === 'sevens' ? V.advise(S.hand, S.g.piles) : P.advise(S.hand, S.g.table, []); }
@@ -650,8 +791,8 @@
     $('playBtn').disabled = true;
     sendMsg({ t: 'play', cards: [...selected], turnId: S.turnId, ...opt });
   }
-  $('playBtn').onclick = () => playCard();
-  $('passBtn').onclick = () => { if (kind === 'nines') { playCard({ sign: -1 }); return; } const cards = [...selected]; $('passBtn').disabled = true; selected.clear(); drawHand(); sendMsg({ t: 'pass', cards, turnId: S.turnId }); };
+  $('playBtn').onclick = () => { if (kind === 'twentyone') jackDo('hit'); else playCard(); };
+  $('passBtn').onclick = () => { if (kind === 'twentyone') { jackDo('stand'); return; } if (kind === 'nines') { playCard({ sign: -1 }); return; } const cards = [...selected]; $('passBtn').disabled = true; selected.clear(); drawHand(); sendMsg({ t: 'pass', cards, turnId: S.turnId }); };
 
   // ===== 倒數 =====
   setInterval(() => {
@@ -672,10 +813,15 @@
     if (S.phase !== 'ended') return;
     const r = S.result, sign = n => (n > 0 ? '+' : '') + n;
     const wins = r.winners || [r.winner];
-    $('endTitle').textContent = wins.length === 1 && wins[0] === S.you ? '你贏了！' : kind === 'bigtwo' && S.you >= 0 ? `你是第 ${r.rows[S.you].pts} 名` : `${wins.map(i => (i === S.you ? '你' : r.rows[i].name)).join('、')} 贏了這局`;
+    const mineRow = kind === 'twentyone' && S.you >= 0 ? r.rows[S.you] : null;
+    if (kind === 'twentyone') $('endTitle').textContent = !mineRow ? '這局結束' : mineRow.delta > 0 ? `你贏了 ${mineRow.delta} 分！` : mineRow.delta < 0 ? `你輸了 ${-mineRow.delta} 分` : '不輸不贏';
+    else $('endTitle').textContent = wins.length === 1 && wins[0] === S.you ? '你贏了！' : kind === 'bigtwo' && S.you >= 0 ? `你是第 ${r.rows[S.you].pts} 名` : `${wins.map(i => (i === S.you ? '你' : r.rows[i].name)).join('、')} 贏了這局`;
     $('endRows').replaceChildren(...r.rows.slice().sort((a, b) => b.delta - a.delta).map(x => {
-      const row = el('div', 'erow' + (wins.includes(x.seat) ? ' win' : '')), cards = el('div', 'left-cards');
-      if (kind === 'redten') cards.append(el('b', '', `${x.pts} 分　`));
+      const row = el('div', 'erow' + ((kind === 'twentyone' ? x.delta > 0 : wins.includes(x.seat)) ? ' win' : '')), cards = el('div', 'left-cards');
+      if (kind === 'twentyone') {
+        const d = B.total(S.g.dealer.cards);
+        cards.append(x.note === 'banker' ? `莊家 ${d > 21 ? '爆牌' : `${d} 點`} ` : `${{ blackjack: '黑傑克', bust: '爆牌' }[x.note] || `${x.pts} 點`}，押 ${S.g.bets[x.seat]} `);
+      } else if (kind === 'redten') cards.append(el('b', '', `${x.pts} 分　`));
       else if (kind === 'nines') cards.textContent = x.pts === 1 ? '留到最後' : `第 ${x.pts} 名`;
       else if (kind === 'hearts') cards.textContent = r.moon === x.seat ? '全部吃到！' : x.hand.length ? '吃到 ' : '沒有吃到分數';
       else if (kind === 'sevens') cards.textContent = x.hand.length ? '蓋了 ' : '沒有蓋牌';
@@ -684,6 +830,12 @@
       row.append(el('b', '', x.name + (x.seat === S.you ? '（你）' : '')), cards, el('div', 'delta', sign(x.delta)), el('div', 'total', `共 ${x.total}`));
       return row;
     }));
+    if (kind === 'twentyone' && S.g.dealer.seat < 0) {   // 電腦莊家的牌放在第一行
+      const row = el('div', 'erow'), cards = el('div', 'left-cards', `${B.total(S.g.dealer.cards) > 21 ? '爆牌' : B.natural(S.g.dealer.cards) ? '黑傑克' : `${B.total(S.g.dealer.cards)} 點`} `);
+      for (const c of S.g.dealer.cards) cards.append(el(R.suit(c) === 1 || R.suit(c) === 2 ? 'i' : 'span', '', cardName(c)), ' ');
+      row.append(el('b', '', '莊家'), cards);
+      $('endRows').prepend(row);
+    }
     $('nextBtn').hidden = $('endLobbyBtn').hidden = !S.isHost;
     $('endWait').hidden = S.isHost;
     for (const d of ['menuDlg', 'confirmDlg', 'scoreDlg']) if ($(d).open) $(d).close();
@@ -726,6 +878,7 @@
     fitBoard();
     if (kind === 'redten') fitCards($('played'), $('played').children.length);
     if (kind === 'hearts') fitCross();
+    if (kind === 'twentyone') fitJack();
   });
   document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 
@@ -799,7 +952,7 @@
     if (net) return;
     mode = how;
     if (how === 'lan') net = window.Net.lan(joinMsg(), callbacks);
-    if (how === 'solo' || how === 'host') net = window.Net.host(joinMsg(), callbacks, { online: how === 'host', saved: arg, kind, level });
+    if (how === 'solo' || how === 'host') net = window.Net.host(joinMsg(), callbacks, { online: how === 'host', saved: arg, kind, level, banker });
     if (how === 'guest') {
       room = arg;
       store.set('room', arg);
@@ -848,8 +1001,8 @@
     $('joinTitle').textContent = byCode ? '加入房間' : KIND[kind];
     $('mainBtns').hidden = byCode;
     $('guestBtns').hidden = !byCode;
-    const levels = () => drawLevels('joinLevels', level, levels);
-    $('joinLevels').hidden = byCode || kind !== 'bigtwo';
+    const levels = () => drawLevels('joinLevels', kind, kind === 'twentyone' ? banker : level, levels);
+    $('joinLevels').hidden = byCode || !hasLevels(kind);
     levels();
     show('join');
   }

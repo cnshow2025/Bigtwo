@@ -50,7 +50,7 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #qrRoom { font-size: 34px; font-weight: 800; letter-spacing: .12em; line-height: 1; }
 
 /* 首頁：三張可以選的遊戲 */
-#picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; width: min(760px, 100%); }
+#picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; width: min(860px, 100%); }
 .pick { min-width: 0; padding: 14px 6px 12px; display: grid; justify-items: center; gap: 2px; white-space: normal; background: var(--cloth); border-radius: 14px; }
 .pick b { font-size: 22px; line-height: 1.25; }
 .pick small { color: var(--muted); font-weight: 400; font-size: 13px; line-height: 1.3; }
@@ -186,6 +186,26 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 #played.cross .p3 { left: 0; top: 50%; translate: 0 -50%; } #played.cross .p1 { right: 0; top: 50%; translate: 0 -50%; }
 #played.cross .card.hit { outline: 3px solid var(--gold); outline-offset: 1px; z-index: 1; }
 #played.cross .card.new { animation: pop .28s ease-out; }
+/* 二十一點：莊家在上，其他三家一排 */
+#played.jack { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 2px 10px; width: 100%; max-width: 620px; min-height: 0; justify-items: stretch; }
+.jack small { display: flex; justify-content: center; gap: 6px; font-size: 13px; line-height: 20px; height: 20px; color: var(--text); white-space: nowrap; }
+.jack small span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .jack small b { flex: none; }
+.jack .banker { grid-column: 1 / -1; } .jack .banker small { color: var(--gold); font-weight: 700; }
+.jack .spot { --s: var(--s2, .4); min-width: 0; border-radius: 8px; }
+.jack .spot.on small { color: var(--gold); font-weight: 700; }
+.jack .spot.bust .jcards { opacity: .45; } .jack .spot.bust small { color: #ff8d80; }
+.jcards { display: flex; justify-content: center; min-height: calc(var(--ch) * var(--s, .6)); }
+.jcards .card + .card { margin-left: var(--gap, 4px); }
+.jcards .card.new, .slot .card.new { animation: pop .28s ease-out; }
+@media (orientation: landscape) {
+  #played.jack:not(.empty) { grid-template-columns: repeat(calc(var(--n, 3) + 1), minmax(0, 1fr)); max-width: 760px; }
+  #played.jack:not(.empty) .banker { grid-column: auto; border-right: 1px solid var(--line); padding-right: 8px; }
+}
+@media (orientation: portrait) and (max-width: 380px) { .lseat small { font-size: 12px; } }
+#bets { display: contents; }
+#bets button, #dblBtn { height: 54px; font-size: 18px; min-width: 84px; border-radius: 14px; }
+#game[data-kind=twentyone] #passBtn, #game[data-kind=twentyone] #playBtn { min-width: 100px; }
+
 @media (orientation: landscape) {
   #game:not([data-kind=bigtwo]) { grid-template: "top center right" auto "left center right" minmax(0, 1fr) "bar bar bar" auto "hand hand hand" auto / clamp(104px, 19vw, 150px) minmax(0, 1fr) clamp(104px, 19vw, 150px); }
   #game:not([data-kind=bigtwo]) .top { min-width: 0; width: 100%; }
@@ -238,12 +258,12 @@ dialog ul { margin: 0; padding-left: 20px; }
 #toast { position: fixed; z-index: 9; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); background: #0c1626ee; border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; font-weight: 700; text-align: center; max-width: 90vw; pointer-events: none; }
 
 /* 九九的點數在正中間，橫拿時訊息改放右上角，不要蓋住 */
-@media (orientation: landscape) { #game[data-kind=nines]:not([hidden]) ~ #toast { left: auto; right: calc(max(8px, env(safe-area-inset-right)) + 52px); transform: none; padding: 8px 12px; font-size: 15px; max-width: 30vw; } }
+@media (orientation: landscape) { #game:is([data-kind=nines], [data-kind=twentyone]):not([hidden]) ~ #toast { left: auto; right: calc(max(8px, env(safe-area-inset-right)) + 52px); transform: none; padding: 8px 12px; font-size: 15px; max-width: 30vw; } }
 
 /* 直拿手機也能玩 */
 @media (orientation: portrait) {
   :root { --cw: clamp(58px, 18vw, 96px); --ch: calc(var(--cw) / .7); }
-  #picks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pick { grid-column: span 2; } .pick:nth-child(n+4) { grid-column: span 3; }
+  #picks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pick { grid-column: span 2; }
   #kindTabs { flex: none; flex-wrap: wrap; justify-content: center; } #kindTabs button { padding: 0 12px; font-size: 16px; }
   .pick { padding: 14px 2px 10px; } .pick b { font-size: 19px; } .fan i { width: 36px; margin: 0 -5px; }
   .srow { font-size: 14px; gap: 2px; }
@@ -254,6 +274,7 @@ dialog ul { margin: 0; padding-left: 20px; }
   #actions { gap: 8px; }
   #actions button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 15px; }
   #actions #passBtn, #actions #playBtn { flex-grow: 1.5; height: 66px; font-size: 22px; }
+  #actions #bets button { height: 66px; font-size: 19px; } #actions #dblBtn { height: 66px; font-size: 18px; }
   /* 大老二按鈕比較多，直拿時分兩排 */
   #game[data-kind=bigtwo] #actions { flex-wrap: wrap; }
   #game[data-kind=bigtwo] #actions button { flex: 0 0 calc((100% - 16.5px) / 3); }

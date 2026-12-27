@@ -1,13 +1,14 @@
 // 牌局核心：座位、發牌、輪流、計時、計分、斷線代打。不管資料怎麼傳，所以兩種玩法共用：
 //   server.js（Termux，區域網路）和 net.js（PWA，房主的手機當伺服器）
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'));
-  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master);
-})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'), require('./twentyone.js'));
+  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master, root.TwentyOne);
+})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master, TwentyOne) {
   // 所有遊戲共用座位、計時、分數、斷線處理。大老二的牌局寫在下面；其他遊戲照同一套介面寫在自己的檔案：
   //   start 發牌、move 出牌、finish 結算、view 大家看得到的資料、auto 電腦出牌、slow 電腦要想多久（倍數）
-  //   傷心小棧多一個 pick：開打前四個人同時選牌傳給別人
-  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts };
+  //   傷心小棧和二十一點多一個 pick：開打前四個人同時選（傳給別人的牌、要押多少）
+  //   二十一點有 STAKE：每個人一開始就有的分數，用完會補
+  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts, twentyone: TwentyOne };
   // 遊戲參數（毫秒）
   const DEFAULTS = {
     TURN_TIME: 30000,   // 每手限時
@@ -25,7 +26,7 @@
     return a[0] % n;
   }
 
-  // opts.kind：一開始玩哪個遊戲；opts.level：大老二電腦的程度；opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
+  // opts.kind：一開始玩哪個遊戲；opts.level：大老二電腦的程度；opts.banker：二十一點誰當莊家；opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
   function createGame(opts = {}) {
     const { TURN_TIME, BOT_DELAY, AWAY_DELAY, SEAT_HOLD } = { ...DEFAULTS, ...opts.config };
 
@@ -38,6 +39,7 @@
     let host = null;            // person
     let kind = opts.kind in MODS ? opts.kind : 'bigtwo';   // 現在玩哪個遊戲
     let level = opts.level === 'master' ? 'master' : 'normal';   // 大老二電腦的程度：普通、高手
+    let banker = opts.banker === 'turn' ? 'turn' : 'bot';        // 二十一點的莊家：電腦、輪流
     let gone = [];              // 大老二這一局已經出過的牌，給高手電腦記牌
     let g = null;               // 大老二以外的遊戲，牌局資料放這裡
     let phase = 'lobby';        // lobby | playing | ended
@@ -60,14 +62,17 @@
     const seatOf = p => seats.findIndex(s => s.person === p);
     const nameOf = i => (seats[i].person ? seats[i].person.name : BOT_NAMES[i]);
     const purse = i => (seats[i].person ? seats[i].person.scores : botScores[i]);
-    const scoreOf = i => purse(i)[kind] || 0;
+    const baseOf = k => (MODS[k] && MODS[k].STAKE) || 0;
+    const scoreOf = i => (kind in purse(i) ? purse(i)[kind] : baseOf(kind));
+    // 二十一點：分數用完會補，補了幾次記在 refill。手上能押的 = 分數 + 補的，排名只看分數
+    const chipsOf = i => scoreOf(i) + (purse(i).refill || 0) * baseOf(kind);
     const addScore = (i, n) => { purse(i)[kind] = scoreOf(i) + n; };
     // 累積分數：這個房間打過的每個遊戲，誰得幾分。坐著的電腦和打過的真人（包括已經離開的）都列進來
     const boards = p => Object.keys(MODS).filter(k => played[k]).map(k => ({
       kind: k, played: played[k],
       rows: [
-        ...[...people.values()].filter(x => k in x.scores).map(x => ({ name: x.name, score: x.scores[k], you: x === p })),
-        ...seats.flatMap((s, i) => (!s.person && k in botScores[i] ? [{ name: BOT_NAMES[i], score: botScores[i][k], bot: true }] : [])),
+        ...[...people.values()].filter(x => k in x.scores).map(x => ({ name: x.name, score: x.scores[k], you: x === p, refill: k === 'twentyone' && x.scores.refill || 0 })),
+        ...seats.flatMap((s, i) => (!s.person && k in botScores[i] ? [{ name: BOT_NAMES[i], score: botScores[i][k], bot: true, refill: k === 'twentyone' && botScores[i].refill || 0 }] : [])),
       ],
     }));
     const waiting = () => [...people.values()].filter(p => online(p) && seatOf(p) < 0);
@@ -79,7 +84,7 @@
     function stateFor(p) {
       const you = seatOf(p);
       return {
-        t: 'state', kind, level, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
+        t: 'state', kind, level, banker, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
         seats: seats.map((s, i) => ({
           taken: !!s.person || s.bot, name: s.person || s.bot ? nameOf(i) : '', bot: s.bot, online: s.bot || online(s.person),
           count: s.hand.length, passed: s.passed, score: s.person || s.bot ? scoreOf(i) : 0,
@@ -132,7 +137,9 @@
       const deck = shuffled(), mod = MODS[kind];
       seats.forEach(s => { s.bot = !s.person; s.passed = false; });
       if (mod) {
-        const d = mod.start(deck, shuffled, round);
+        const refilled = [];
+        if (mod.STAKE) seats.forEach((_, i) => { while (chipsOf(i) < mod.BETS[0]) { purse(i).refill = (purse(i).refill || 0) + 1; if (!refilled.includes(i)) refilled.push(i); } });
+        const d = mod.start(deck, shuffled, round, { banker, chips: seats.map((_, i) => chipsOf(i)), refilled });
         g = d.g;
         seats.forEach((s, i) => { s.hand = d.hands[i]; });
         phase = 'playing';
@@ -141,7 +148,12 @@
         event('deal', -1);
         const first = d.first === null ? round % 4 : d.first;   // 撿紅點、九九輪流當第一家
         round++;
-        if (g.passing) seats.forEach((s, i) => { if (s.bot) mod.pick(g, seats.map(x => x.hand), i, mod.advisePick(s.hand)); });
+        if (g.passing) {
+          const hands = seats.map(s => s.hand);
+          let r = null;
+          seats.forEach((s, i) => { if (s.bot && g.passing && !g.passing.picks[i]) r = mod.pick(g, hands, i, mod.advisePick(s.hand, g, i)); });
+          if (r && r.done) return picked(r, hands);   // 只有電腦要選（真人當莊家時）
+        }
         beginTurn(g.passing ? -1 : first);
         return;
       }
@@ -209,24 +221,28 @@
       turnTimer = setTimeout(tick, 20);
     }
 
-    // 傷心小棧：選三張傳給別人
+    // 開打前同時選：傷心小棧選三張傳給別人，二十一點下注
     function doPick(seat, cards) {
       const hands = seats.map(s => s.hand), r = MODS[kind].pick(g, hands, seat, cards);
       if (r.err) return r.err;
       if (!r.done) { broadcast(); return null; }
-      seats.forEach((s, i) => { s.hand = hands[i]; });
-      event('swap', -1);
-      beginTurn(r.first);
+      picked(r, hands);
       return null;
     }
+    // 大家都選好了
+    function picked(r, hands) {
+      seats.forEach((s, i) => { s.hand = hands[i]; });
+      event('swap', -1);
+      if (r.over) endMod(); else beginTurn(r.first);
+    }
     function autoPick(who) {
-      seats.forEach((s, i) => { if (g && g.passing && !g.passing.picks[i] && who(s)) doPick(i, MODS[kind].advisePick(s.hand)); });
+      seats.forEach((s, i) => { if (g && g.passing && !g.passing.picks[i] && who(s)) doPick(i, MODS[kind].advisePick(s.hand, g, i, !s.bot)); });
     }
 
     // 大老二以外的遊戲：出牌或蓋牌。opt：九九的加減（sign）和指定的人（to）
     function doMove(seat, act, card, timeout, opt) {
       const mod = MODS[kind], hands = seats.map(s => s.hand);
-      if (!hands[seat].includes(card)) return '請先選一張牌';
+      if (!mod.noCard && !hands[seat].includes(card)) return '請先選一張牌';
       const r = mod.move(g, hands, seat, act, card, opt, list => { const d = list.slice(); for (let i = d.length - 1; i > 0; i--) { const j = randomInt(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d; });
       if (r.err) return r.err;
       seats.forEach((s, i) => { s.hand = hands[i]; });
@@ -248,7 +264,7 @@
       played[kind] = (played[kind] || 0) + 1;
       result = {
         winner: winners[0], winners, moon: f.moon,
-        rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: 0, hand: f.show[i], pts: f.pts[i], delta: f.delta[i], total: scoreOf(i) })),
+        rows: seats.map((s, i) => ({ seat: i, name: nameOf(i), bot: s.bot, left: 0, hand: f.show[i], pts: f.pts[i], note: f.note && f.note[i], delta: f.delta[i], total: scoreOf(i) })),
       };
       event('end', winners[0], { last: ev });
       broadcast();
@@ -386,7 +402,7 @@
           case 'play':
           case 'pass':
             if (phase !== 'playing' || seat !== turn || m.turnId !== turnId) return send(me, stateFor(me));
-            if (g) err = doMove(seat, m.t, Array.isArray(m.cards) && m.cards.length === 1 ? m.cards[0] : -1, false, { sign: m.sign, to: m.to });
+            if (g) err = doMove(seat, m.t, Array.isArray(m.cards) && m.cards.length === 1 ? m.cards[0] : -1, false, { sign: m.sign, to: m.to, do: m.do });
             else err = m.t === 'play' ? doPlay(seat, m.cards) : doPass(seat);
             break;
           case 'pick':
@@ -412,6 +428,11 @@
             level = m.level;
             broadcast();
             break;
+          case 'banker':   // 房主在大廳選二十一點誰當莊家
+            if (me !== host || phase !== 'lobby' || (m.banker !== 'bot' && m.banker !== 'turn')) return;
+            banker = m.banker;
+            broadcast();
+            break;
           case 'start':
             if (me === host && phase !== 'playing') startRound();
             break;
@@ -420,7 +441,7 @@
             break;
           case 'resetScore':
             if (me !== host || phase !== 'lobby') return;
-            for (const s of [...[...people.values()].map(p => p.scores), ...botScores]) delete s[kind];
+            for (const s of [...[...people.values()].map(p => p.scores), ...botScores]) { delete s[kind]; if (kind === 'twentyone') delete s.refill; }
             delete played[kind];
             round = 0;
             broadcast();
@@ -452,7 +473,7 @@
       return {
         people: [...people.values()].map(p => ({ token: p.token, name: p.name, scores: p.scores })),
         seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed })),
-        played, botScores, kind, level, gone, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
+        played, botScores, kind, level, banker, gone, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
       };
     }
     function load(d) {
@@ -461,6 +482,7 @@
       host = people.get(d.host) || null;
       kind = d.kind || 'bigtwo';
       level = d.level === 'master' ? 'master' : 'normal';
+      banker = d.banker === 'turn' ? 'turn' : 'bot';
       gone = d.gone || [];
       finished = d.finished || [];
       if (!d.finished) for (const p of people.values()) delete p.scores.bigtwo;   // 舊版是扣分制，和名次分不能加在一起

@@ -39,6 +39,10 @@
       <span class="fan"><i class="red">J<br>♥&#xFE0E;</i><i class="">Q<br>♠&#xFE0E;</i><i class="red">3<br>♥&#xFE0E;</i></span>
       <b>傷心小棧</b><small>別吃到紅心</small>
     </button>
+    <button class="pick" data-kind="twentyone">
+      <span class="fan"><i class="">A<br>♠&#xFE0E;</i><i class="red">K<br>♦&#xFE0E;</i></span>
+      <b>二十一點</b><small>押分和莊家比大小</small>
+    </button>
   </div>
   <div class="row">
     <button id="resumeBtn" class="primary" hidden></button>
@@ -54,7 +58,7 @@
   <form id="joinForm" autocomplete="off">
     <label for="nameInput">你的名字</label>
     <input id="nameInput" maxlength="8" placeholder="最多 8 個字">
-    <div class="levels" id="joinLevels" role="group" aria-label="電腦程度" data-web></div>
+    <div class="levels" id="joinLevels" role="group" data-web></div>
     <button id="lanBtn" class="primary" type="submit" data-lan>進入大廳</button>
     <div class="pair" id="mainBtns" data-web>
       <button id="soloBtn" type="button">和電腦打</button>
@@ -74,7 +78,7 @@
   <div id="kindTabs" role="group" aria-label="選遊戲"></div>
   <div id="lobbySeats"></div>
   <p id="roomLine" hidden></p>
-  <div class="levels" id="lobbyLevels" role="group" aria-label="電腦程度"></div>
+  <div class="levels" id="lobbyLevels" role="group"></div>
   <p class="note" id="lobbyNote"></p>
   <div class="row">
     <button id="startBtn" class="primary">開始</button>
@@ -98,6 +102,8 @@
       <button id="sortBtn">理牌</button>
       <button id="bestBtn">最佳排法</button>
       <button id="hintBtn">提示</button>
+      <span id="bets"></span>
+      <button id="dblBtn">加倍</button>
       <button id="passBtn">Pass</button>
       <button id="playBtn" class="primary">出牌</button>
     </div>
@@ -250,6 +256,27 @@
   <h3>其他</h3>
   <p>每手 30 秒，逾時或斷線時由電腦代出。</p>
   </section>
+  <section data-rules="twentyone">
+  <h3>目標</h3>
+  <p>每個人各自和莊家比，牌加起來比莊家大就贏，但不能超過 21 點。2 到 10 照點數，J、Q、K 是 10 點，A 是 1 點或 11 點。</p>
+  <h3>怎麼玩</h3>
+  <ul>
+    <li>先押 5、10、20 或 50 分，大家都押好才發牌</li>
+    <li>每人兩張打開的牌。莊家一張打開、一張蓋住</li>
+    <li>要牌：再拿一張，可以一直拿。超過 21 點就爆牌，馬上輸</li>
+    <li>停牌：不拿了。到 21 點會自動停</li>
+    <li>加倍：押的分數變兩倍，只能再拿一張。只有前兩張時可以選</li>
+    <li>最後莊家翻牌：16 點以下一定要拿，17 點以上一定要停</li>
+  </ul>
+  <h3>輸贏</h3>
+  <p>比莊家大或莊家爆牌，贏押的分數；同點不輸不贏；比莊家小或自己爆牌就輸掉。前兩張是 A 加 10 點牌叫黑傑克，贏 1.5 倍（有小數就進位）。莊家也是黑傑克時，有黑傑克的人平手，其他人都輸。</p>
+  <h3>莊家</h3>
+  <p>開始前可以選。「電腦」：電腦當莊，四個人都下注。「輪流」：每局換一個人當莊，莊家不下注，拿牌照規則自動進行，其他三人的輸贏都由他賠或收，所以輸贏比較大。</p>
+  <h3>分數</h3>
+  <p>每人從 100 分開始。不夠押時自動補 100 分，排名只看沒有補的分數，所以可能是負的。</p>
+  <h3>其他</h3>
+  <p>每次 30 秒。逾時或斷線時，下注押 5 分，要不要牌由電腦決定。</p>
+  </section>
   <button data-close>關閉</button>
 </dialog>
 
@@ -262,6 +289,7 @@
 <script src="nines.js"></script>
 <script src="hearts.js"></script>
 <script src="master.js"></script>
+<script src="twentyone.js"></script>
 <script src="engine.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="net.js"></script>
