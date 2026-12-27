@@ -1,4 +1,4 @@
-# 撲克牌：大老二、撿紅點、排七、九九、傷心小棧、二十一點（可安裝成 App）
+# 撲克牌：大老二、撿紅點、排七、九九、傷心小棧、二十一點、吹牛、十三張（可安裝成 App）
 
 **https://cnshow2025.github.io/Bigtwo/**
 
@@ -104,6 +104,19 @@
 - 開始前可以選莊家：「電腦」，或四個人「輪流」。輪流時莊家不下注，拿牌自動進行，由他賠或收其他三人的分數。
 - 每人從 100 分開始，不夠押時自動補 100 分；排名不算補的分數。
 
+## 吹牛規則
+
+- 每人 13 張。先出的人蓋著出 1 到 4 張，並說一個點數，可以說謊。後面的人只能跟同一個點數，或 Pass。
+- 每次出牌後有 5 秒，其他人可以「抓！」或「放過」。說謊的人收回整疊牌；沒說謊就由抓的人收。
+- 大家都 Pass，這疊牌拿掉，由最後出牌的人重新開始。
+- 有人出完而且沒被抓到說謊就結束，照剩下的張數得 3、2、1、0 分。
+
+## 十三張規則
+
+- 13 張排成前 3、中 5、後 5，後面不能比前面小。限時 90 秒，可以按「最佳排法」。
+- A 最大、2 最小，花色不比大小。
+- 和每一家各比三組，贏一組 1 分、輸一組扣 1 分，三組全贏（打槍）算 6 分。
+
 ## 操作
 
 - 點牌選取。大老二可以按住牌左右拖動，自己排順序；先選好幾張再拖其中一張，會整組一起移。按「按大小排」或「按花色排」恢復自動排。「最佳排法」會自動拆成最省手數的組合。
@@ -124,7 +137,7 @@
 - `public/sw.js`、`manifest.json`：安裝與離線。
 - `public/peerjs.min.js`：開源 WebRTC 連線程式 PeerJS（MIT 授權）。
 - `scripts/deploy.sh`：把 `public/` 上線到 GitHub Pages（`gh-pages` 分支）。
-- `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`、`twentyone.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
+- `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`、`twentyone.js`、`bluff.js`、`thirteen.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
 - `public/master.js`：大老二的「高手」電腦。
 - `public/index.html`、`style.css`、`game.js`、`sfx.js`：手機畫面、操作、音效。
 - `public/qrcode.js`：開源 QR code 程式（Kazuhiko Arase，MIT 授權）。

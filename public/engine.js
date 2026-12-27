@@ -1,19 +1,22 @@
 // 牌局核心：座位、發牌、輪流、計時、計分、斷線代打。不管資料怎麼傳，所以兩種玩法共用：
 //   server.js（Termux，區域網路）和 net.js（PWA，房主的手機當伺服器）
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'), require('./twentyone.js'));
-  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master, root.TwentyOne);
-})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master, TwentyOne) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'), require('./twentyone.js'), require('./bluff.js'), require('./thirteen.js'));
+  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master, root.TwentyOne, root.Bluff, root.Thirteen);
+})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master, TwentyOne, Bluff, Thirteen) {
   // 所有遊戲共用座位、計時、分數、斷線處理。大老二的牌局寫在下面；其他遊戲照同一套介面寫在自己的檔案：
   //   start 發牌、move 出牌、finish 結算、view 大家看得到的資料、auto 電腦出牌、slow 電腦要想多久（倍數）
-  //   傷心小棧和二十一點多一個 pick：開打前四個人同時選（傳給別人的牌、要押多少）
+  //   傷心小棧、二十一點、十三張多一個 pick：四個人同時選（傳給別人的牌、要押多少、怎麼排）
+  //   吹牛出完牌後有一小段時間（g.hold），其他人都可以 react（抓、放過）；時間到就 settle
+  //   long：限時是平常的幾倍
   //   二十一點有 STAKE：每個人一開始就有的分數，用完會補
-  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts, twentyone: TwentyOne };
+  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts, twentyone: TwentyOne, bluff: Bluff, thirteen: Thirteen };
   // 遊戲參數（毫秒）
   const DEFAULTS = {
     TURN_TIME: 30000,   // 每手限時
     BOT_DELAY: 1300,    // 電腦思考時間
     AWAY_DELAY: 4000,   // 斷線的人輪到時，等多久由電腦代打
+    HOLD: 5000,         // 吹牛出牌後，讓別人決定要不要抓的時間
     SEAT_HOLD: 20000,   // 大廳裡斷線後座位（和房主）保留多久
   };
   const RANK_SCORE = [3, 2, 1, 0];   // 大老二：第一名到第四名各得幾分
@@ -28,7 +31,7 @@
 
   // opts.kind：一開始玩哪個遊戲；opts.level：大老二電腦的程度；opts.banker：二十一點誰當莊家；opts.onChange：狀態每次改變時呼叫；opts.saved：save() 存下來的牌局
   function createGame(opts = {}) {
-    const { TURN_TIME, BOT_DELAY, AWAY_DELAY, SEAT_HOLD } = { ...DEFAULTS, ...opts.config };
+    const { TURN_TIME, BOT_DELAY, AWAY_DELAY, HOLD, SEAT_HOLD } = { ...DEFAULTS, ...opts.config };
 
     // ===== 狀態 =====
     // people：每支手機一個人，用手機裡存的 token 認人，斷線重連才能拿回原本的牌
@@ -55,7 +58,8 @@
     let mustClub3 = false;      // 開局第一手一定要有梅花 3
     let result = null;
     let ev = { n: 0 };          // 最近發生的事，給手機播音效和動畫
-    let turnTimer = null;
+    let turnTimer = null, holdTimers = [];
+    const limit = () => (g && g.hold ? HOLD : TURN_TIME * (g && MODS[kind].long || 1));   // 現在這一步的限時
 
     const online = p => !!p && !!p.conn && p.conn.isOpen();
     const anyOnline = () => [...people.values()].some(online);
@@ -90,7 +94,7 @@
           count: s.hand.length, passed: s.passed, score: s.person || s.bot ? scoreOf(i) : 0,
         })),
         hand: you >= 0 ? seats[you].hand : [],
-        turn, turnId, timeLeft: Math.max(0, deadline - Date.now()), turnTime: TURN_TIME,
+        turn, turnId, timeLeft: Math.max(0, deadline - Date.now()), turnTime: limit(),
         table, shown, mustClub3, finished, result, ev,
         waiting: waiting().map(w => w.name),
         played: played[kind] || 0, boards: boards(p),
@@ -181,19 +185,35 @@
     // 設定這一手的時限。真人有 30 秒；電腦和斷線的人由電腦出牌
     function schedule() {
       clearTimeout(turnTimer);
+      holdTimers.forEach(clearTimeout);
+      holdTimers = [];
       turnTimer = null;
       if (phase !== 'playing') return;
+      if (g && g.hold) {   // 吹牛：等其他人決定要不要抓
+        deadline = Date.now() + HOLD;
+        if (!anyOnline()) return;
+        turnTimer = setTimeout(() => {
+          if (Date.now() - deadline > 3000) { schedule(); broadcast(); } else held(MODS[kind].settle(g, seats.map(s => s.hand)), g.hold ? g.hold.seat : -1);
+        }, HOLD);
+        const id = turnId;
+        seats.forEach((s, i) => {
+          if (g.hold.let[i]) return;
+          if (s.bot) holdTimers.push(setTimeout(() => { if (g && g.hold && turnId === id) doReact(i, MODS[kind].doubt(g, seats.map(x => x.hand), i) ? 'catch' : 'let'); }, Math.min(HOLD * 0.8, BOT_DELAY * (0.9 + Math.random() * 1.6))));
+          else if (!online(s.person)) holdTimers.push(setTimeout(() => { if (g && g.hold && turnId === id && !online(s.person)) doReact(i, 'let'); }, 50));
+        });
+        return;
+      }
       if (g && g.passing) {   // 傳牌：大家同時選，時間到還沒選的由電腦代選
-        deadline = Date.now() + TURN_TIME;
+        deadline = Date.now() + limit();
         if (!anyOnline()) return;
         turnTimer = setTimeout(() => {
           if (Date.now() - deadline > 3000) { schedule(); broadcast(); } else autoPick(() => true);
-        }, TURN_TIME);
+        }, limit());
         return;
       }
       const s = seats[turn];
       const human = !s.bot && online(s.person);
-      const wait = human ? TURN_TIME : s.bot ? BOT_DELAY * (0.7 + Math.random() * 0.6) * (!g ? 1 : typeof MODS[kind].slow === 'function' ? MODS[kind].slow(g) : MODS[kind].slow) : AWAY_DELAY;
+      const wait = human ? limit() : s.bot ? BOT_DELAY * (0.7 + Math.random() * 0.6) * (!g ? 1 : typeof MODS[kind].slow === 'function' ? MODS[kind].slow(g) : MODS[kind].slow) : AWAY_DELAY;
       deadline = Date.now() + wait;
       if (!anyOnline()) return;   // 大家都斷線就暫停，等有人回來
       if (s.bot && !g && level === 'master') return masterTurn();
@@ -247,18 +267,31 @@
       if (r.err) return r.err;
       seats.forEach((s, i) => { s.hand = hands[i]; });
       event(r.ev.kind, seat, { ...r.ev, timeout: !!timeout });
-      if (r.over) endMod(); else beginTurn(r.next === undefined ? (seat + 1) % 4 : r.next);
+      if (r.over) endMod(); else beginTurn(r.hold ? -1 : r.next === undefined ? (seat + 1) % 4 : r.next);
       return null;
     }
+    // 吹牛：抓或放過。最快的人算數，其他人來不及的就不用理
+    function doReact(seat, what) {
+      const hands = seats.map(s => s.hand), r = MODS[kind].react(g, hands, seat, what);
+      if (r && r.err) return r.err;
+      seats.forEach((s, i) => { s.hand = hands[i]; });
+      if (r) held(r, seat); else broadcast();
+      return null;
+    }
+    function held(r, seat) {
+      event(r.ev.kind, seat, r.ev);
+      if (r.over) endMod(); else beginTurn(r.next);
+    }
     function autoMove(timeout) {
-      const a = MODS[kind].auto(g, seats.map(s => s.hand), turn);
+      const a = MODS[kind].auto(g, seats.map(s => s.hand), turn, timeout);
       doMove(turn, a.act, a.card, timeout, a);
     }
     function endMod() {
       clearTimeout(turnTimer);
+      holdTimers.forEach(clearTimeout);
       phase = 'ended';
       turn = -1;
-      const f = MODS[kind].finish(g), top = Math.max(...f.delta);
+      const f = MODS[kind].finish(g, seats.map(s => s.hand)), top = Math.max(...f.delta);
       const winners = [0, 1, 2, 3].filter(i => f.delta[i] === top);
       f.delta.forEach((n, i) => addScore(i, n));
       played[kind] = (played[kind] || 0) + 1;
@@ -348,6 +381,7 @@
 
     function toLobby() {
       clearTimeout(turnTimer);
+      holdTimers.forEach(clearTimeout);
       phase = 'lobby';
       turn = -1;
       g = null;
@@ -388,7 +422,7 @@
         if (phase === 'lobby') fillSeats();
         pickHost();
         // 回來時正好輪到自己，或大家都斷線後第一個回來：重新計時
-        if (phase === 'playing' && (seatOf(p) === turn || !turnTimer)) schedule();
+        if (phase === 'playing' && ((turn >= 0 && seatOf(p) === turn) || !turnTimer)) schedule();
         broadcast();
       }
 
@@ -402,8 +436,12 @@
           case 'play':
           case 'pass':
             if (phase !== 'playing' || seat !== turn || m.turnId !== turnId) return send(me, stateFor(me));
-            if (g) err = doMove(seat, m.t, Array.isArray(m.cards) && m.cards.length === 1 ? m.cards[0] : -1, false, { sign: m.sign, to: m.to, do: m.do });
+            if (g) err = doMove(seat, m.t, Array.isArray(m.cards) && m.cards.length === 1 ? m.cards[0] : -1, false, { sign: m.sign, to: m.to, do: m.do, cards: m.cards, rank: m.rank });
             else err = m.t === 'play' ? doPlay(seat, m.cards) : doPass(seat);
+            break;
+          case 'react':
+            if (phase !== 'playing' || seat < 0 || !g || !g.hold || m.turnId !== turnId) return send(me, stateFor(me));
+            err = doReact(seat, m.what);
             break;
           case 'pick':
             if (phase !== 'playing' || seat < 0 || !g || !g.passing || m.turnId !== turnId) return send(me, stateFor(me));
@@ -454,7 +492,7 @@
         if (!me || me.conn !== conn) return;
         me.conn = null;
         me.goneAt = Date.now();
-        if (phase === 'playing' && (seatOf(me) === turn || !anyOnline())) schedule();
+        if (phase === 'playing' && ((turn >= 0 && seatOf(me) === turn) || !anyOnline())) schedule();
         broadcast();
       }
       return { message, closed };
@@ -495,7 +533,7 @@
     }
     if (opts.saved) load(opts.saved);
 
-    function stop() { clearTimeout(turnTimer); clearInterval(housekeeping); phase = 'stopped'; }
+    function stop() { clearTimeout(turnTimer); holdTimers.forEach(clearTimeout); clearInterval(housekeeping); phase = 'stopped'; }
 
     return { attach, save, stop };
   }
