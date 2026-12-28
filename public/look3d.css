@@ -41,8 +41,8 @@
 /* 旁邊有大字的遊戲：字立著，只有牌躺下去 */
 #game #played:is(.nines, .bluff) { --lay: perspective(420px) rotateX(24deg); }
 #game #played .card.ghost { box-shadow: none; }
-#game :is(.total, .suitnow, .talk, .verdict) b { text-shadow: 0 1px 0 #b9c4d6, 0 2px 0 #8d9bb3, 0 3px 0 #61708a, 0 4px 0 #414e66, 0 8px 10px #000b; }
-#game .total.hot b, #game .suitnow.red b, #game .verdict.lie b { text-shadow: 0 1px 0 #d8685a, 0 2px 0 #b04a3e, 0 3px 0 #86342b, 0 4px 0 #5e231c, 0 8px 10px #000b; }
+#game :is(.total, .talk, .verdict) b { text-shadow: 0 1px 0 #b9c4d6, 0 2px 0 #8d9bb3, 0 3px 0 #61708a, 0 4px 0 #414e66, 0 8px 10px #000b; }
+#game .total.hot b, #game .verdict.lie b { text-shadow: 0 1px 0 #d8685a, 0 2px 0 #b04a3e, 0 3px 0 #86342b, 0 4px 0 #5e231c, 0 8px 10px #000b; }
 #game .verdict:not(.lie) b { text-shadow: 0 1px 0 #6db574, 0 2px 0 #4f9156, 0 3px 0 #376b3d, 0 8px 10px #000b; }
 /* 排七：接上去的牌像一塊塊牌子 */
 #game .cell:not(.on, .can) { background: #0a142459; box-shadow: inset 0 2px 3px #0006; }
@@ -75,8 +75,6 @@
 /* ===== 按鈕：按下去會凹 ===== */
 #game button:where(:not(.card, #board)) { border: 0; background: linear-gradient(#3d6299, #274570); box-shadow: inset 0 1px 0 #ffffff59, 0 4px 0 #132643, 0 7px 9px #0008; transition: transform .07s, box-shadow .07s; }
 #game button.primary { background: linear-gradient(#ffd970, #e9a92a); color: #2a1c00; }
-#game .bidding button { box-shadow: inset 0 1px 0 #ffffff59, 0 3px 0 #132643, 0 4px 5px #0007; }
-#game .bidding button[aria-pressed=true] { background: linear-gradient(#ffe27a, #f5b92b); box-shadow: inset 0 1px 0 #fff9d6, 0 3px 0 #a26a08, 0 0 14px #ffd04399; }
 #game #playBtn:enabled { border: 3px solid #fff; }
 #game #playBtn { background: linear-gradient(#ffe27a, #f5b92b); box-shadow: inset 0 2px 0 #fff9d6, 0 5px 0 #a26a08, 0 0 18px #ffd04388; }
 #game #playBtn:disabled { background: linear-gradient(#d9c795, #bda66d); box-shadow: inset 0 1px 0 #fff6, 0 5px 0 #6f5d33; }

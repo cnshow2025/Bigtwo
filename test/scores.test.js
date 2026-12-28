@@ -41,7 +41,7 @@ test('累積分數跨局、跨大廳、跨遊戲', async () => {
 
 test('暫停：計時和電腦都停住、不能出牌、離線重連還在、別人也能按繼續', async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  for (const kind of ['bigtwo', 'hearts', 'twentyone', 'bluff', 'contract', 'nines']) {
+  for (const kind of ['bigtwo', 'hearts', 'twentyone', 'bluff', 'nines']) {
     const cfg = { TURN_TIME: 20, BOT_DELAY: 5, HOLD: 20, AWAY_DELAY: 5 }, S = [], link = [], on = [true, true, true];
     const game = createGame({ kind, config: cfg });
     const join = i => { link[i] = game.attach({ send: m => { if (m.t === 'state') S[i] = JSON.parse(JSON.stringify(m)); }, isOpen: () => on[i], close() {} }); link[i].message({ t: 'join', token: 'token-000' + i, name: 'P' + i }); };

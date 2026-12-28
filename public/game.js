@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const R = window.Rules, Sfx = window.Sfx, P = window.RedTen, V = window.Sevens, N = window.Nines, H = window.Hearts, B = window.TwentyOne, L = window.Bluff, C = window.Contract, E = window.Eights;
-  const KIND = { bigtwo: '大老二', redten: '撿紅點', sevens: '排七', nines: '九九', hearts: '傷心小棧', twentyone: '二十一點', bluff: '吹牛', contract: '海盜合約', eights: '瘋狂八點' };
+  const R = window.Rules, Sfx = window.Sfx, P = window.RedTen, V = window.Sevens, N = window.Nines, H = window.Hearts, B = window.TwentyOne, L = window.Bluff;
+  const KIND = { bigtwo: '大老二', redten: '撿紅點', sevens: '排七', nines: '九九', hearts: '傷心小棧', twentyone: '二十一點', bluff: '吹牛' };
   const store = {
     get(k) { try { return localStorage.getItem('bigtwo.' + k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem('bigtwo.' + k, v); } catch {} },
@@ -72,7 +72,7 @@
     lastEv = m.ev.n;
     deadline = performance.now() + m.timeLeft;
     for (const c of [...selected]) if (!m.hand.includes(c)) selected.delete(c);
-    if (m.turnId !== lastTurnId) { hints = null; lastTick = -1; for (const d of ['rankDlg', 'suitDlg']) if ($(d).open) $(d).close(); }
+    if (m.turnId !== lastTurnId) { hints = null; lastTick = -1; if ($('rankDlg').open) $('rankDlg').close(); }
     kind = m.kind;
     $('game').dataset.kind = kind;
 
@@ -90,7 +90,6 @@
         if ($('scoreDlg').open) $('scoreDlg').close();
         selected.clear();
         setOrder(null);
-        bid = null;
         if (m.kind === 'bigtwo' && !store.get('dragTip')) { store.set('dragTip', '1'); setTimeout(() => toast('按住牌左右拖動，可以自己排順序', 3500), 700); }
       }
       drawGame(fresh);
@@ -101,7 +100,7 @@
       if (navigator.vibrate) navigator.vibrate(60);
     }
     lastTurnId = m.turnId;
-    if (m.phase === 'ended') setTimeout(showEnd, !fresh ? 0 : m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900, bigtwo: 1100 }[m.kind] || 900);
+    if (m.phase === 'ended') setTimeout(showEnd, !fresh ? 0 : m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, bigtwo: 1100 }[m.kind] || 900);
   }
 
   function react(ev) {
@@ -110,7 +109,6 @@
     if (ev.kind === 'deal') Sfx.deal();
     if (ev.kind === 'pass' || ev.kind === 'cover') Sfx.pass();
     if (ev.kind === 'lay' || ev.kind === 'throw') Sfx.play(1);
-    if (ev.kind === 'swap' && kind === 'contract') { const n = S.g.bids.reduce((a, b) => a + b); toast(`大家共宣告 ${n} 輪，${n > 13 ? '會搶著贏' : n < 13 ? '有人會多贏' : '剛好 13 輪'}`, 2800); }
     if (ev.kind === 'swap') { Sfx.deal(); if (S.g.received) toast(`收到 ${S.g.received.map(cardName).join('、')}`, 2600); }
     // 一局最後一手的事件放在 last 裡
     const e = ev.kind === 'end' && ev.last ? ev.last : ev;
@@ -124,10 +122,6 @@
       if (e.what === 'stand') Sfx.pass(); else Sfx.play(1);
       const who = S.g.last.seat === S.you ? '你' : S.seats[S.g.last.seat].name;
       if (e.bust) { Sfx.last(); toast(`${who} 爆牌了！`); } else if (e.what === 'double') toast(`${who} 加倍！`);
-    }
-    if (e.kind === 'put') {
-      if (e.wild) { Sfx.bomb(); toast(`${ev.seat === S.you ? '你' : name}指定${SUIT[S.g.suit]}`); } else Sfx.play(1);
-      if (e.left === 1) { Sfx.last(); toast(`${name} 剩最後一張！`); }
     }
     if (e.kind === 'take') Sfx.play(1);
     if (e.kind === 'claim') { Sfx.play(e.n); if (S.seats[ev.seat].count === 0) { Sfx.last(); toast(`${ev.seat === S.you ? '你' : name} 出完了！要抓嗎？`, 2600); } }
@@ -144,7 +138,7 @@
     if (ev.relay >= 0 && !ev.top) toast(ev.relay === S.you ? '沒人壓隊友的牌，換你先出' : `沒人壓，由${isMate(ev.relay) ? '隊友' : ''} ${S.seats[ev.relay].name} 接著先出`, 2200);
     if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast(kind === 'twentyone' ? '時間到，由電腦決定' : '時間到，由電腦代出');
     else if (ev.timeout && ev.seat === S.you) toast(ev.kind === 'pass' ? '時間到，自動 Pass' : '時間到，自動出最小的牌');
-    if (ev.kind === 'end') setTimeout(() => { if (S && S.result) ((kind === 'twentyone' ? S.you >= 0 && S.result.rows[S.you].delta >= 0 : S.result.winners.includes(S.you)) ? Sfx.win : Sfx.lose)(); }, kind === 'twentyone' ? revealTime() : kind === 'bluff' && S.g.reveal ? 2800 : { redten: 2000, nines: 1200, hearts: 1600, contract: 1600 }[kind] || 0);
+    if (ev.kind === 'end') setTimeout(() => { if (S && S.result) ((kind === 'twentyone' ? S.you >= 0 && S.result.rows[S.you].delta >= 0 : S.result.winners.includes(S.you)) ? Sfx.win : Sfx.lose)(); }, kind === 'twentyone' ? revealTime() : kind === 'bluff' && S.g.reveal ? 2800 : { redten: 2000, nines: 1200, hearts: 1600 }[kind] || 0);
   }
 
   // 大老二電腦的程度：開始前選，記在手機裡
@@ -238,7 +232,7 @@
     fitBoard();
   }
   // 直拿看中間剩下的高度夠不夠放牌，橫拿看會不會碰到左家；依序試：完整、緊湊、一行、不顯示
-  const ROOM = { bigtwo: 135, redten: 170, sevens: 225, nines: 190, hearts: 190, twentyone: 185, bluff: 170, contract: 190, eights: 150 };
+  const ROOM = { bigtwo: 135, redten: 170, sevens: 225, nines: 190, hearts: 190, twentyone: 185, bluff: 170 };
   function fitBoard() {
     const b = $('board'), tall = matchMedia('(orientation: portrait)').matches, left = document.querySelector('.left');
     const fits = need => (tall ? $('center').clientHeight >= need : b.getBoundingClientRect().bottom <= left.getBoundingClientRect().top - 3);
@@ -278,7 +272,7 @@
   const posOf = seat => (seat - base() + 4) % 4;
   const myTurn = () => S.phase === 'playing' && S.you >= 0 && S.turn === S.you;
   // 傷心小棧傳牌、二十一點下注：四個人同時選，沒有輪到誰
-  const passing = () => (S.phase === 'playing' && (['hearts', 'twentyone', 'contract'].includes(kind) ? S.g.passing : kind === 'bluff' ? S.g.hold : null)) || null;   // 吹牛出牌後，大家同時決定要不要抓
+  const passing = () => (S.phase === 'playing' && (['hearts', 'twentyone'].includes(kind) ? S.g.passing : kind === 'bluff' ? S.g.hold : null)) || null;   // 吹牛出牌後，大家同時決定要不要抓
   const picking = () => !!passing() && S.you >= 0 && !passing().done[S.you];
 
   function drawSeats() {
@@ -296,12 +290,12 @@
       const who = el('div', 'who');
       who.append(el('b', '', s.name));
       if (isMate(i)) who.firstChild.prepend(el('i', 'tag', '隊友'));
-      const now = kind === 'bluff' ? (passing() ? (passing().seat === i ? '剛出牌' : passing().done[i] ? '放過' : '考慮中') : `${s.score} 分`) : kind === 'contract' ? contractNote(i) : kind === 'twentyone' ? jackNote(i) : kind === 'redten' ? `撿到 ${S.g.pts[i]} 分` : kind === 'sevens' ? `蓋 ${S.g.covered[i]} 張` : out >= 0 ? `第 ${4 - out} 名出局` : kind === 'nines' ? (aim ? '點我指定' : `${s.score} 分`) :
+      const now = kind === 'bluff' ? (passing() ? (passing().seat === i ? '剛出牌' : passing().done[i] ? '放過' : '考慮中') : `${s.score} 分`) : kind === 'twentyone' ? jackNote(i) : kind === 'redten' ? `撿到 ${S.g.pts[i]} 分` : kind === 'sevens' ? `蓋 ${S.g.covered[i]} 張` : out >= 0 ? `第 ${4 - out} 名出局` : kind === 'nines' ? (aim ? '點我指定' : `${s.score} 分`) :
         passing() ? (S.g.passing.done[i] ? '選好了' : '選牌中') : kind === 'hearts' ? `吃 ${S.g.pts[i]} 分` : `${s.bot ? '電腦 · ' : ''}${s.score} 分`;
       who.append(el('small', '', place ? `第 ${place} 名` : s.passed ? 'Pass' : !s.online ? (kind === 'bigtwo' ? '離線，電腦代打' : '離線代打') : now));
       const kids = [who];
       if (i !== S.you && kind !== 'twentyone') {
-        const n = el('div', 'count' + (['bigtwo', 'bluff', 'eights'].includes(kind) && s.count <= 2 && s.count > 0 ? ' low' : ''), s.count);
+        const n = el('div', 'count' + (['bigtwo', 'bluff'].includes(kind) && s.count <= 2 && s.count > 0 ? ' low' : ''), s.count);
         n.setAttribute('aria-label', `剩 ${s.count} 張`);
         n.style.setProperty('--n', s.count);
         kids.unshift(n);
@@ -321,8 +315,6 @@
     else if (kind === 'hearts') drawHearts(fresh);
     else if (kind === 'twentyone') drawJack(fresh);
     else if (kind === 'bluff') drawBluff(fresh);
-    else if (kind === 'contract') drawContract(fresh);
-    else if (kind === 'eights') drawEights(fresh);
     else drawPlayed(fresh);
     drawHand(fresh);
     const h = $('hand');
@@ -464,7 +456,7 @@
     // 一輪剛結束：先讓大家看清楚是誰吃的，再收走
     if (fresh && lastTrick && !trick.length && ['trick', 'end'].includes(S.ev.kind)) {
       const name = lastTrick.winner === S.you ? '你' : S.seats[lastTrick.winner].name;
-      step = kind === 'contract' ? `${name}贏了這一輪（${S.g.won[lastTrick.winner]}／${S.g.bids[lastTrick.winner]}）` : `${name}吃下這一輪${lastTrick.pts ? `，${lastTrick.pts} 分` : ''}`;
+      step = `${name}吃下這一輪${lastTrick.pts ? `，${lastTrick.pts} 分` : ''}`;
       lay(lastTrick.cards, lastTrick.winner, true);
       stepTimers.push(setTimeout(() => { step = null; if (S && S.phase === 'playing') { lay([], -1); drawActions(); } }, 1500));
     } else lay(trick, -1, fresh && S.ev.kind === 'throw');
@@ -651,84 +643,12 @@
   }
   const bluffReact = what => { $('playBtn').disabled = $('passBtn').disabled = true; sendMsg({ t: 'react', what, turnId: S.turnId }); };
 
-  // ===== 瘋狂八點：牌堆、桌上的牌、現在的花色 =====
-  const SUIT = ['梅花', '方塊', '紅心', '黑桃'];
-  function drawEights(fresh) {
-    const box = $('played'), { top, suit, stock } = S.g, back = el('div', 'card back'), c = cardEl(top), now = el('div', 'suitnow' + (suit === 1 || suit === 2 ? ' red' : ''));
-    box.className = 'nines eights';
-    box.style.removeProperty('--s');
-    back.append(el('b', '', stock));
-    back.setAttribute('aria-label', `牌堆剩 ${stock} 張`);
-    if (fresh && ['put', 'end'].includes(S.ev.kind)) c.classList.add('new');
-    now.append(el('b', '', R.SUITS[suit] + '\uFE0E'), el('small', '', `現在是${SUIT[suit]}`));
-    box.replaceChildren(back, c, now);
-  }
-  function askSuit() {
-    const [card] = selected, best = E.bestSuit(S.hand.filter(c => c !== card));
-    $('suitBtns').replaceChildren(...[3, 2, 1, 0].map(s => {
-      const b = el('button', (s === 1 || s === 2 ? 'red' : '') + (s === best ? ' real' : '')), n = S.hand.filter(c => c !== card && !E.wild(c) && E.suit(c) === s).length;
-      b.append(el('b', '', R.SUITS[s] + '\uFE0E'), el('small', '', `${SUIT[s]}　你有 ${n} 張`));
-      b.onclick = () => { $('suitDlg').close(); if (myTurn()) playCard({ suit: s }); };
-      return b;
-    }));
-    $('suitDlg').showModal();
-  }
-
-  // ===== 海盜合約：先選要贏幾輪，再像傷心小棧一樣一輪一輪出 =====
-  let bid = null;         // 還沒送出的宣告
-  function contractNote(i) {
-    const g = S.g;
-    if (g.passing) return g.passing.done[i] ? '宣告好了' : '想合約中';
-    const n = g.bids[i] - g.won[i];
-    return `贏 ${g.won[i]}／${g.bids[i]}${n === 0 ? ' ✓' : n < 0 ? ' 超過' : ''}`;
-  }
-  function drawContract(fresh) {
-    if (!S.g.passing) { bid = null; drawHearts(fresh); return; }
-    stepTimers.forEach(clearTimeout);
-    stepTimers = [];
-    step = null;
-    const box = $('played'), now = S.g.mine !== null ? S.g.mine : bid;
-    box.className = 'bidding';
-    box.style.removeProperty('--s');
-    box.replaceChildren(...(S.you < 0 ? [] : Array.from({ length: 14 }, (_, n) => {
-      const b = el('button', '', n);
-      b.setAttribute('aria-pressed', n === now);
-      b.setAttribute('aria-label', `贏 ${n} 輪`);
-      b.disabled = !picking();
-      b.onclick = () => { bid = n; drawContract(); drawActions(); };
-      return b;
-    })));
-  }
-  function drawContractActions() {
-    const g = S.g, mine = myTurn(), c = [...selected][0], can = S.phase === 'playing' && !g.passing && S.you >= 0 ? C.legal(S.hand, g.trick) : [];
-    $('actions').hidden = S.you < 0;
-    $('passBtn').hidden = true;
-    $('hintBtn').disabled = !mine && !picking();
-    $('playBtn').textContent = g.passing ? '宣告' : '出牌';
-    $('playBtn').disabled = g.passing ? !picking() || bid === null : !mine || c === undefined || !can.includes(c);
-    let text = '';
-    if (S.phase === 'playing') {
-      const sum = g.bids ? g.bids.reduce((a, b) => a + b) : 0;
-      if (g.passing) text = S.you < 0 ? '大家正在宣告' : !picking() ? `你宣告 ${g.mine} 輪，等其他人` : bid === null ? '這局你要贏幾輪？' : `剛好贏 ${bid} 輪，得 ${C.score(bid, bid)} 分`;
-      else {
-        const lead = g.trick[0], need = S.you >= 0 ? g.bids[S.you] - g.won[S.you] : 0, left = need > 0 ? `還要贏 ${need} 輪` : need === 0 ? '贏夠了，別再贏' : `多贏 ${-need} 輪了`;
-        if (mine && c !== undefined && !can.includes(c)) text = `要跟${SUIT[C.suit(lead.card)]}`;
-        else if (mine) text = `${!lead ? '你先出' : can.some(x => C.suit(x) === C.suit(lead.card)) ? `輪到你，跟${SUIT[C.suit(lead.card)]}` : '沒有這個花色，可以砍或丟牌'}・${left}`;
-        else text = `輪到 ${S.seats[S.turn].name}・大家共宣告 ${sum}／13 輪`;
-      }
-      if (S.you < 0) text += '（旁觀中，下一局有電腦或空位就能加入）';
-    }
-    $('msg').textContent = step || text;
-    $('msg').classList.toggle('mine', (mine || picking()) && !step);
-    if (!g.passing) fitCross();
-  }
-
   function drawHand(fresh) {
     if (kind === 'twentyone') return drawJackHand(fresh);
     if (drag && drag.on) return;   // 正在拖牌，放開後再重畫
     $('hand').classList.remove('deal');   // 發牌動畫只在剛發牌時播
-    const val = kind === 'bigtwo' ? c => c : kind === 'hearts' || kind === 'contract' ? c => H.val(c) * 4 + R.suit(c) : c => P.val(c) * 4 + R.suit(c);   // 傷心小棧 A 最大，其他遊戲 A 最小
-    const can = !myTurn() || kind === 'bigtwo' || kind === 'bluff' ? null : kind === 'sevens' || ['nines', 'hearts', 'eights', 'contract'].includes(kind) ? playable() : S.hand.filter(c => P.takes(c, S.g.table).length);
+    const val = kind === 'bigtwo' ? c => c : kind === 'hearts' ? c => H.val(c) * 4 + R.suit(c) : c => P.val(c) * 4 + R.suit(c);   // 傷心小棧 A 最大，其他遊戲 A 最小
+    const can = !myTurn() || kind === 'bigtwo' || kind === 'bluff' ? null : kind === 'sevens' || ['nines', 'hearts'].includes(kind) ? playable() : S.hand.filter(c => P.takes(c, S.g.table).length);
     const auto = S.hand.slice().sort((a, b) => (bySuit ? R.suit(a) - R.suit(b) || val(a) - val(b) : val(a) - val(b)));
     const manual = kind === 'bigtwo' && Array.isArray(order) && S.hand.every(c => order.includes(c));
     const cards = manual ? order.filter(c => S.hand.includes(c)) : auto;
@@ -739,7 +659,6 @@
       b.setAttribute('aria-pressed', selected.has(c));
       if (can && can.length && !can.includes(c)) b.classList.add('dim');   // 不能出（撿不到）的牌變暗
       if (kind === 'nines' && N.note(c)) b.append(el('em', '', N.note(c)));
-      if (kind === 'eights' && S.g.drawn === c) b.append(el('em', '', '新'));
       if (kind === 'hearts' && S.g.received && S.g.received.includes(c) && !S.g.tricks) b.append(el('em', '', '新'));
       slot.append(b);
       return slot;
@@ -757,12 +676,11 @@
     $('bets').hidden = $('dblBtn').hidden = true;
     $('bestBtn').hidden = true;
     if (kind === 'bluff') return drawBluffActions();
-    if (kind === 'contract') return drawContractActions();
     const big = kind === 'bigtwo';
     const two = kind === 'nines' && myTurn() && selected.size === 1 && N.twoWay([...selected][0]) ? (N.val([...selected][0]) === 10 ? 10 : 20) : 0;
     $('bestBtn').hidden = !big;
-    $('passBtn').hidden = !big && kind !== 'sevens' && kind !== 'eights' && !two;
-    $('passBtn').textContent = kind === 'eights' ? (myTurn() && S.g.drew === S.you ? 'Pass' : '抽牌') : big ? 'Pass' : two ? `減 ${two}` : '蓋牌';
+    $('passBtn').hidden = !big && kind !== 'sevens' && !two;
+    $('passBtn').textContent = big ? 'Pass' : two ? `減 ${two}` : '蓋牌';
     $('playBtn').textContent = two ? `加 ${two}` : picking() ? '傳牌' : '出牌';
     if (!big) return drawModActions();
     const mine = myTurn(), p = pick();
@@ -797,8 +715,6 @@
     if (kind === 'sevens') return V.legal(S.g.piles, S.hand);
     if (kind === 'nines') return N.legal(S.g.total, S.hand);
     if (kind === 'hearts') return H.legal(S.hand, S.g.trick, S.g.broken, !S.g.tricks);
-    if (kind === 'eights') return E.legal(S.hand, S.g.top, S.g.suit);
-    if (kind === 'contract') return C.legal(S.hand, S.g.trick);
     return S.hand;
   }
   function drawPicking() {
@@ -817,7 +733,6 @@
     $('actions').hidden = S.you < 0;
     $('playBtn').disabled = !mine || c === undefined || !can.includes(c) || aiming();
     $('passBtn').disabled = !mine || c === undefined || (kind === 'sevens' && can.length > 0);
-    if (kind === 'eights') $('passBtn').disabled = !mine;
     if (kind === 'nines' && mine && c !== undefined && N.twoWay(c)) $('playBtn').disabled = N.after(S.g.total, c, 1) === null;
     if (kind === 'nines') drawSeats();   // 選到 5 時，對手的框要變成可以點
     $('hintBtn').disabled = !mine;
@@ -833,12 +748,6 @@
         else if (aiming()) text = '點你要指定的人';
         else if (N.twoWay(c)) text = N.after(S.g.total, c, 1) === null ? '加上去會超過 99，只能減' : '要加還是要減？';
         else text = N.val(c) === 4 ? '迴轉，點數不變' : N.val(c) === 5 || N.val(c) === 11 ? '點數不變' : `出了變成 ${N.after(S.g.total, c)}`;
-      } else if (kind === 'eights') {
-        const drew = S.g.drew === S.you;
-        if (c !== undefined && !can.includes(c)) text = `${cardName(c)} 不能出，要${SUIT[S.g.suit]}、${R.RANKS[E.rank(S.g.top)]} 或 8`;
-        else if (c !== undefined) text = E.wild(c) ? '出 8 可以指定花色' : `出 ${cardName(c)}`;
-        else if (drew) text = `抽到 ${cardName(S.g.drawn)}，可以出牌，或按 Pass`;
-        else text = can.length ? `輪到你，出${SUIT[S.g.suit]}、${R.RANKS[E.rank(S.g.top)]} 或 8` : '沒有牌可以出，請抽牌';
       } else if (kind === 'hearts') {
         const lead = S.g.trick[0];
         if (c !== undefined && !can.includes(c)) text = !lead ? (S.g.tricks ? '還沒有人出過紅心，不能用紅心開頭' : '第一張要出梅花 2') : S.hand.some(x => H.suit(x) === H.suit(lead.card)) ? `要跟${['梅花', '方塊', '紅心', '黑桃'][H.suit(lead.card)]}` : '第一輪不能出紅心和黑桃 Q';
@@ -857,8 +766,7 @@
     const on = selected.has(c);
     if (kind === 'bluff') {   // 一次最多四張，還沒輪到也可以先選
       if (on) selected.delete(c); else if (selected.size < L.MAX) selected.add(c); else { toast('最多選 4 張'); return; }
-    } else if (passing() && kind === 'contract') return;   // 還在宣告，不能選牌
-    else if (passing()) {   // 傳牌：最多選三張
+    } else if (passing()) {   // 傳牌：最多選三張
       if (!picking()) return;
       if (on) selected.delete(c); else if (selected.size < 3) selected.add(c); else { toast('最多選 3 張'); return; }
     } else {
@@ -946,14 +854,6 @@
   const jackDo = what => { for (const id of ['passBtn', 'playBtn', 'dblBtn']) $(id).disabled = true; sendMsg({ t: 'play', do: what, turnId: S.turnId }); };
   $('dblBtn').onclick = () => jackDo('double');
   $('hintBtn').onclick = () => {
-    if (kind === 'contract') {
-      if (passing()) { bid = C.adviseBid(S.hand, S.you, 120); drawContract(); drawActions(); return; }
-      const m = C.think({ ...S.g, hand: S.hand, seat: S.you }, 120);
-      m.step();
-      selected.clear();
-      choose(m.best());
-      return;
-    }
     if (kind === 'bluff') {   // 只提示真的牌：要不要說謊自己決定
       const r = S.g.rank, best = r === null ? L.auto({ rank: null }, [S.hand], 0, true).cards : S.hand.filter(c => L.rank(c) === r);
       selected.clear();
@@ -970,8 +870,7 @@
     }
     if (kind !== 'bigtwo') {
       if (passing()) { selected.clear(); for (const c of H.advisePick(S.hand)) selected.add(c); drawHand(); drawActions(); return; }
-      if (kind === 'eights' && !playable().length) { toast('沒有牌可以出，請抽牌'); return; }
-      if (!hints) { hintAt = 0; hints = kind === 'eights' ? E.advise(S.hand, S.g.top, S.g.suit) : kind === 'nines' ? N.advise(S.hand, S.g.total, S.g.out, S.you).filter((h, i, a) => a.findIndex(x => x.card === h.card) === i) : kind === 'hearts' ? H.advise(S.hand, S.g.trick, S.g.broken, !S.g.tricks, []) : kind === 'sevens' ? V.advise(S.hand, S.g.piles) : P.advise(S.hand, S.g.table, []); }
+      if (!hints) { hintAt = 0; hints = kind === 'nines' ? N.advise(S.hand, S.g.total, S.g.out, S.you).filter((h, i, a) => a.findIndex(x => x.card === h.card) === i) : kind === 'hearts' ? H.advise(S.hand, S.g.trick, S.g.broken, !S.g.tricks, []) : kind === 'sevens' ? V.advise(S.hand, S.g.piles) : P.advise(S.hand, S.g.table, []); }
       selected.clear();
       choose(hints[hintAt++ % hints.length].card);
       return;
@@ -1002,8 +901,6 @@
   $('playBtn').onclick = () => {
     if (kind === 'bluff' && passing()) { bluffReact('catch'); return; }
     if (kind === 'bluff' && S.g.rank === null) { askRank(); return; }
-    if (kind === 'eights' && E.wild([...selected][0])) { askSuit(); return; }
-    if (kind === 'contract' && passing()) { $('playBtn').disabled = true; sendMsg({ t: 'pick', cards: bid, turnId: S.turnId }); return; }
     if (kind === 'twentyone') jackDo('hit'); else playCard();
   };
   $('passBtn').onclick = () => { if (kind === 'bluff' && passing()) { bluffReact('let'); return; } if (kind === 'twentyone') { jackDo('stand'); return; } if (kind === 'nines') { playCard({ sign: -1 }); return; } const cards = [...selected]; $('passBtn').disabled = true; selected.clear(); drawHand(); sendMsg({ t: 'pass', cards, turnId: S.turnId }); };
@@ -1031,7 +928,7 @@
     $('pauseNote').textContent = S.you < 0 ? '等他們按繼續。' : p.seat === S.you ? '可以先離開，牌會留著。回來後按「繼續遊戲」。' : `等 ${p.name} 回來，再按「繼續遊戲」。`;
     $('resumePlay').hidden = S.you < 0 && !S.isHost;
     if (d.open) return;
-    for (const x of ['menuDlg', 'confirmDlg', 'rankDlg', 'suitDlg']) if ($(x).open) $(x).close();
+    for (const x of ['menuDlg', 'confirmDlg', 'rankDlg']) if ($(x).open) $(x).close();
     d.showModal();
   }
   $('pauseBtn').onclick = () => sendMsg({ t: 'pause', on: true });
@@ -1060,9 +957,7 @@
     else $('endTitle').textContent = wins.length === 1 && wins[0] === S.you ? '你贏了！' : kind === 'bigtwo' && S.you >= 0 ? `你是第 ${r.rows[S.you].pts} 名` : `${wins.map(i => (i === S.you ? '你' : r.rows[i].name)).join('、')} 贏了這局`;
     $('endRows').replaceChildren(...r.rows.slice().sort((a, b) => b.delta - a.delta).map(x => {
       const row = el('div', 'erow' + ((kind === 'twentyone' ? x.delta > 0 : wins.includes(x.seat)) ? ' win' : '')), cards = el('div', 'left-cards');
-      if (kind === 'contract') cards.textContent = `宣告 ${x.note}，贏 ${x.pts}${x.note === x.pts ? '，剛好！' : ''}`;
-      else if (kind === 'bluff') cards.textContent = x.pts ? `剩 ${x.pts} 張 ` : '出完了';
-      else if (kind === 'eights') cards.textContent = x.hand.length ? `剩 ${x.pts} 點 ` : '出完了';
+      if (kind === 'bluff') cards.textContent = x.pts ? `剩 ${x.pts} 張 ` : '出完了';
       else if (kind === 'twentyone') {
         const d = B.total(S.g.dealer.cards);
         cards.append(x.note === 'banker' ? `莊家 ${d > 21 ? '爆牌' : `${d} 點`} ` : `${{ blackjack: '黑傑克', bust: '爆牌' }[x.note] || `${x.pts} 點`}，押 ${S.g.bets[x.seat]} `);
@@ -1123,7 +1018,7 @@
     if (!S || S.phase === 'lobby') return;
     fitBoard();
     if (kind === 'redten') fitCards($('played'), $('played').children.length);
-    if (kind === 'hearts' || (kind === 'contract' && !S.g.passing)) fitCross();
+    if (kind === 'hearts') fitCross();
     if (kind === 'twentyone') fitJack();
     if (kind === 'bluff') fitBluff();
   });

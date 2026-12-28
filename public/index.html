@@ -48,14 +48,6 @@
       <span class="fan"><i class="back"></i><i class="back"></i><i class="red">8<br>♥&#xFE0E;</i></span>
       <b>吹牛</b><small>蓋著出，可以說謊</small>
     </button>
-    <button class="pick" data-kind="contract">
-      <span class="fan"><i class="">A<br>♠&#xFE0E;</i><i class="red">K<br>♥&#xFE0E;</i><i class="">Q<br>♣&#xFE0E;</i></span>
-      <b>海盜合約</b><small>說到就要做到</small>
-    </button>
-    <button class="pick" data-kind="eights">
-      <span class="fan"><i class="red">8<br>♦&#xFE0E;</i><i class="">8<br>♣&#xFE0E;</i></span>
-      <b>瘋狂八點</b><small>同花色或同點數</small>
-    </button>
   </div>
   <div class="row">
     <button id="resumeBtn" class="primary" hidden></button>
@@ -158,12 +150,6 @@
 <dialog id="rankDlg">
   <h2 id="rankTitle" tabindex="-1" autofocus></h2>
   <div id="rankBtns"></div>
-  <button data-close>取消</button>
-</dialog>
-
-<dialog id="suitDlg">
-  <h2 tabindex="-1" autofocus>指定下一個花色</h2>
-  <div id="suitBtns"></div>
   <button data-close>取消</button>
 </dialog>
 
@@ -318,43 +304,6 @@
   <h3>其他</h3>
   <p>每次 30 秒。逾時由電腦代出，只會出真的牌或 Pass。斷線時由電腦代打。</p>
   </section>
-  <section data-rules="contract">
-  <h3>目標</h3>
-  <p>先宣告這一局要贏幾輪，再剛好做到。多贏、少贏都會扣分。</p>
-  <h3>宣告</h3>
-  <p>每人 13 張牌，一共打 13 輪。看完牌，大家同時選 0 到 13，都選好才公開。</p>
-  <h3>出牌</h3>
-  <ul>
-    <li>每輪各出一張，要跟第一個人的花色。A 最大、2 最小</li>
-    <li>沒有那個花色時，可以出任何牌。出黑桃叫「砍」，黑桃贏過其他三個花色</li>
-    <li>有黑桃就比黑桃，沒有就比第一個人的花色，最大的人贏這一輪，並由他先出下一輪</li>
-  </ul>
-  <h3>計分</h3>
-  <p>剛好達到：10 分，再加宣告數字的 2 倍。例如宣告 3 輪又剛好贏 3 輪，得 16 分。沒有剛好：每差一輪扣 3 分。宣告 0 而且一輪都沒贏，得 10 分。</p>
-  <h3>小技巧</h3>
-  <ul>
-    <li>A、K 和長的黑桃通常會贏；只有一兩張的花色，出完就能用黑桃砍</li>
-    <li>大家宣告的總數比 13 多，就會搶著贏；比 13 少，就會有人被迫多贏</li>
-    <li>記住哪些大牌出過了。已經贏夠時，先把大牌丟在別人會贏的那一輪</li>
-  </ul>
-  <h3>其他</h3>
-  <p>每次 30 秒，逾時或斷線由電腦代選、代出。</p>
-  </section>
-  <section data-rules="eights">
-  <h3>目標</h3>
-  <p>最先把手上的牌出完。每人 7 張。</p>
-  <h3>怎麼玩</h3>
-  <ul>
-    <li>輪到你時，出一張和桌上同花色或同點數的牌</li>
-    <li>8 隨時可以出，並指定下一個人要出什麼花色</li>
-    <li>沒有牌可以出，或不想出，就抽一張。抽完有牌能出可以馬上出，也可以 Pass</li>
-    <li>牌堆抽完時，把出過的牌洗一洗再用</li>
-  </ul>
-  <h3>計分</h3>
-  <p>有人出完就結束。照手上剩的點數排名，得 3、2、1、0 分，點數一樣就同分。8 算 50 點，J、Q、K 算 10 點，A 算 1 點，其他照牌面。</p>
-  <h3>其他</h3>
-  <p>每次 30 秒，逾時或斷線由電腦代出。</p>
-  </section>
   <section data-rules="twentyone">
   <h3>目標</h3>
   <p>每個人各自和莊家比，牌加起來比莊家大就贏，但不能超過 21 點。2 到 10 照點數，J、Q、K 是 10 點，A 是 1 點或 11 點。</p>
@@ -390,8 +339,6 @@
 <script src="master.js"></script>
 <script src="twentyone.js"></script>
 <script src="bluff.js"></script>
-<script src="contract.js"></script>
-<script src="eights.js"></script>
 <script src="engine.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="net.js"></script>
