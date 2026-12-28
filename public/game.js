@@ -51,7 +51,7 @@
       $('toast').dataset.lost = text ? '1' : '';
     },
     room(r, on, full) { room = r; roomOnline = on; roomFull = !!full; if (S && S.phase === 'lobby') drawLobby(); },
-    end(why, over) { const last = over && S ? S.boards : []; backToStart(); if (last.length) showScores(last, '最後排名', why, '確定'); else toast(why, 5000); },
+    end(why, over) { const last = over && S ? S.boards : [], k = kind; backToStart(); if (last.length) finale(last, k, why); else toast(why, 5000); },
   };
   let lostText = null;
   function sendMsg(m) { if (net) net.send(m); }
@@ -101,7 +101,9 @@
       if (navigator.vibrate) navigator.vibrate(60);
     }
     lastTurnId = m.turnId;
-    if (m.phase === 'ended') setTimeout(showEnd, !fresh ? 0 : m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900 }[m.kind] || 900);
+    if (m.phase !== 'ended') { if (partying) Fx.stop(); partying = false; }
+    else if (!fresh) { if (!partying) showEnd(); }
+    else { partying = true; setTimeout(celebrate, m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900 }[m.kind] || 1100); }
   }
 
   function react(ev) {
@@ -136,7 +138,7 @@
     if (e.kind === 'trick') { Sfx.play(1); if (e.pts) setTimeout(() => (e.pts >= 13 ? Sfx.bomb : Sfx.take)(false), 350); }
     if (ev.kind === 'play') {
       const bomb = ev.type === 'four' || ev.type === 'sf';
-      if (bomb) { Sfx.bomb(); toast(`${name} ${R.TYPE_NAME[ev.type]}！`); } else Sfx.play(S.shown.cards.length);
+      if (bomb) { const t = $('game'); t.classList.remove('slam'); void t.offsetWidth; t.classList.add('slam'); setTimeout(() => { if (S) Fx.slam($('played')); }, 380); Sfx.bomb(); toast(`${name} ${R.TYPE_NAME[ev.type]}！`); } else Sfx.play(S.shown.cards.length);
       if (ev.top && S.phase === 'playing') toast(`${ev.type === 'pair' ? '這對 2' : '黑桃 2'} 沒人壓得過，${S.turn === S.you ? '你' : S.seats[S.turn].name}先出`, 2000);
       if (ev.place) { Sfx.win(); toast(`${ev.seat === S.you ? '你' : name} 出完了，第 ${ev.place} 名！`, 2400); }
       if (ev.left === 1) { Sfx.last(); toast(`${name} 剩最後一張！`); }
@@ -144,7 +146,6 @@
     if (ev.relay >= 0 && !ev.top) toast(ev.relay === S.you ? '沒人壓隊友的牌，換你先出' : `沒人壓，由${isMate(ev.relay) ? '隊友' : ''} ${S.seats[ev.relay].name} 接著先出`, 2200);
     if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast(kind === 'twentyone' ? '時間到，由電腦決定' : '時間到，由電腦代出');
     else if (ev.timeout && ev.seat === S.you) toast(ev.kind === 'pass' ? '時間到，自動 Pass' : '時間到，自動出最小的牌');
-    if (ev.kind === 'end') setTimeout(() => { if (S && S.result) ((kind === 'twentyone' ? S.you >= 0 && S.result.rows[S.you].delta >= 0 : S.result.winners.includes(S.you)) ? Sfx.win : Sfx.lose)(); }, kind === 'twentyone' ? revealTime() : kind === 'bluff' && S.g.reveal ? 2800 : { redten: 2000, nines: 1200, hearts: 1600, contract: 1600 }[kind] || 0);
   }
 
   // 大老二電腦的程度：開始前選，記在手機裡
@@ -303,6 +304,7 @@
       if (i !== S.you && kind !== 'twentyone') {
         const n = el('div', 'count' + (['bigtwo', 'bluff', 'eights'].includes(kind) && s.count <= 2 && s.count > 0 ? ' low' : ''), s.count);
         n.setAttribute('aria-label', `剩 ${s.count} 張`);
+        n.style.setProperty('--n', s.count);
         kids.unshift(n);
       }
       // 電腦想得很快，不顯示倒數
@@ -338,9 +340,9 @@
     box.className = '';
     box.style.removeProperty('--s');
     box.classList.toggle('over', !!S.shown && !S.table && S.phase === 'playing');
-    box.replaceChildren(...(S.shown ? S.shown.cards.map(c => cardEl(c)) : []));
-    if (fresh && S.ev.kind === 'play') {
-      const from = [['0', '90px'], ['160px', '0'], ['0', '-90px'], ['-160px', '0']][posOf(S.ev.seat)];
+    box.replaceChildren(...(S.shown ? S.shown.cards.map((c, i) => { const e = cardEl(c); e.style.setProperty('--i', i); return e; }) : []));
+    if (fresh && S.shown && ['play', 'end'].includes(S.ev.kind)) {
+      const from = [['0px', '32dvh'], ['26vw', '0px'], ['0px', '-22dvh'], ['-26vw', '0px']][posOf(S.shown.seat)];
       box.style.setProperty('--fx', from[0]);
       box.style.setProperty('--fy', from[1]);
       void box.offsetWidth;
@@ -1038,6 +1040,24 @@
   $('pauseDlg').addEventListener('cancel', e => e.preventDefault());
   $('pauseDlg').addEventListener('close', () => { if (S && S.paused && !$('pauseDlg').open) $('pauseDlg').showModal(); });   // 按手機的返回鍵也不會關掉
 
+  // ===== 慶祝：每局的贏家、離開房間時的總冠軍 =====
+  let partying = false;   // 正在慶祝（或等著慶祝），先不要跳出分數
+  function celebrate() {
+    if (!S || S.phase !== 'ended' || !partying) return;
+    const r = S.result, wins = r.winners || [r.winner], mine = wins.includes(S.you), ms = wins.every(i => r.rows[i].bot) ? 2300 : 3800;
+    for (const d of ['menuDlg', 'confirmDlg', 'scoreDlg']) if ($(d).open) $(d).close();
+    Sfx.cheer(ms);
+    Fx.party({ title: mine ? (wins.length > 1 ? '你們贏了這局！' : '你贏了這局！') : '這局的贏家', names: wins.map(i => r.rows[i].name), ms, done: () => { partying = false; if (S && S.phase === 'ended') showEnd(); } });
+  }
+  function finale(boards, k, note) {
+    if (!boards.length) return;
+    const list = boards.slice().sort((a, b) => (b.kind === k) - (a.kind === k)), rows = ranked(list[0].rows), top = rows.filter(r => r.place === 1);
+    const show = () => showScores(list, '最後排名', note, '確定');
+    if (top.length === rows.length) { show(); return; }   // 大家同分，沒有冠軍
+    Sfx.cheer(3800);
+    Fx.party({ title: `${KIND[list[0].kind]}總冠軍・${top[0].score} 分`, names: top.map(r => r.name), ms: 3800, done: show });
+  }
+
   // ===== 結算 =====
   function showEnd() {
     if (S.phase !== 'ended') return;
@@ -1267,7 +1287,7 @@
       if (!told) { told = true; toast('有新版本，離開牌局後會自動更新', 4000); }
       return;
     }
-    if ($('scoreDlg').open) return;   // 正在看最後排名，關掉後再換
+    if ($('scoreDlg').open || !$('party').hidden) return;   // 正在慶祝或看最後排名，關掉後再換
     if (!net && !$('join').hidden) {  // 正在輸入名字或房號：換完回到同一個畫面
       try { sessionStorage.setItem(DRAFT, JSON.stringify({ byCode: $('mainBtns').hidden, kind, name: $('nameInput').value, room: $('roomInput').value })); } catch {}
     }
@@ -1309,7 +1329,7 @@
       b.onclick = () => {
         if ($('menuDlg').open) $('menuDlg').close();
         // 離開前顯示最後一次排名
-        const out = () => { const last = S ? S.boards : []; backToStart(); if (last.length) showScores(last, '最後排名', '', '確定'); };
+        const out = () => { const last = S ? S.boards : [], k = kind; backToStart(); finale(last, k, ''); };
         if (mode === 'solo') { if (S && S.phase === 'lobby') out(); else confirmThen('離開後，這場牌局和分數都會清掉。', '離開', out); }
         else if (mode === 'host') confirmThen('房間會關閉，所有人都會離開，分數會清掉。', '關閉房間', out);
         else confirmThen('離開後由電腦代打。用同一個房號可以再回來。', '離開房間', out);

@@ -48,6 +48,13 @@ window.Sfx = (() => {
     tick: () => tone(1200, 0.05, 0, 0.12, 'square'),
     win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, i * 0.12)),
     lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.35, i * 0.16)),
+    // 慶祝：號角加一陣掌聲
+    cheer: ms => {
+      [[523, 0], [523, 0.14], [523, 0.28], [698, 0.42], [659, 0.7], [698, 0.84], [880, 0.98]].forEach(([f, t]) => { tone(f, 0.42, t, 0.11, 'sawtooth'); tone(f / 2, 0.42, t, 0.09); });
+      [698, 880, 1047, 1397].forEach(f => tone(f, 1.1, 1.26, 0.08));
+      const end = ms / 1000 - 0.3;
+      for (let t = 0.5; t < end; t += 0.02 + Math.random() * 0.035) snap(t, 0.16 * Math.min(1, (end - t) * 1.5), 1100 + Math.random() * 1300);
+    },
     get muted() { return muted; },
     toggle() { muted = !muted; try { localStorage.setItem('bigtwo.muted', muted ? '1' : '0'); } catch {} },
   };

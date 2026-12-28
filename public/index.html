@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>撲克牌</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="look3d.css">
 </head>
 <body>
 
@@ -103,6 +104,7 @@
 </main>
 
 <main id="game" hidden>
+  <div id="room" aria-hidden="true"><i></i></div>
   <section class="opp top" data-pos="2"></section>
   <section class="opp left" data-pos="3"></section>
   <section class="opp right" data-pos="1"></section>
@@ -124,6 +126,12 @@
   <button id="pauseBtn" aria-label="暫停"><i></i><i></i></button>
   <button id="menuBtn" aria-label="選單">☰</button>
 </main>
+
+<div id="party" role="status" hidden>
+  <div id="partyPlate"><div id="partyTitle"></div><div id="partyNames"></div></div>
+  <div id="partySkip">點一下看分數</div>
+</div>
+<canvas id="fx" aria-hidden="true" hidden></canvas>
 
 <dialog id="pauseDlg">
   <h2 id="pauseText" tabindex="-1" autofocus></h2>
@@ -389,6 +397,7 @@
 <script src="net.js"></script>
 <script src="qrcode.js"></script>
 <script src="sfx.js"></script>
+<script src="fx.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
