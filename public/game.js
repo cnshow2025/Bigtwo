@@ -102,8 +102,8 @@
     }
     lastTurnId = m.turnId;
     if (m.phase !== 'ended') { if (partying) Fx.stop(); partying = false; }
-    else if (!fresh) { if (!partying) showEnd(); }
-    else { partying = true; setTimeout(celebrate, m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900 }[m.kind] || 1100); }
+    else if (!fresh) { if (!partying) setTimeout(showEnd, 0); }
+    else { partying = PARTY.includes(m.kind); setTimeout(partying ? celebrate : showEnd, m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900, bigtwo: 1100 }[m.kind] || 900); }
   }
 
   function react(ev) {
@@ -146,6 +146,7 @@
     if (ev.relay >= 0 && !ev.top) toast(ev.relay === S.you ? '沒人壓隊友的牌，換你先出' : `沒人壓，由${isMate(ev.relay) ? '隊友' : ''} ${S.seats[ev.relay].name} 接著先出`, 2200);
     if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast(kind === 'twentyone' ? '時間到，由電腦決定' : '時間到，由電腦代出');
     else if (ev.timeout && ev.seat === S.you) toast(ev.kind === 'pass' ? '時間到，自動 Pass' : '時間到，自動出最小的牌');
+    if (ev.kind === 'end' && !PARTY.includes(kind)) setTimeout(() => { if (S && S.result) ((kind === 'twentyone' ? S.you >= 0 && S.result.rows[S.you].delta >= 0 : S.result.winners.includes(S.you)) ? Sfx.win : Sfx.lose)(); }, kind === 'twentyone' ? revealTime() : kind === 'bluff' && S.g.reveal ? 2800 : { redten: 2000, nines: 1200, hearts: 1600, contract: 1600 }[kind] || 0);
   }
 
   // 大老二電腦的程度：開始前選，記在手機裡
@@ -1041,6 +1042,7 @@
   $('pauseDlg').addEventListener('close', () => { if (S && S.paused && !$('pauseDlg').open) $('pauseDlg').showModal(); });   // 按手機的返回鍵也不會關掉
 
   // ===== 慶祝：每局的贏家、離開房間時的總冠軍 =====
+  const PARTY = ['bigtwo'];   // 哪些遊戲有慶祝
   let partying = false;   // 正在慶祝（或等著慶祝），先不要跳出分數
   function celebrate() {
     if (!S || S.phase !== 'ended' || !partying) return;
@@ -1053,7 +1055,7 @@
     if (!boards.length) return;
     const list = boards.slice().sort((a, b) => (b.kind === k) - (a.kind === k)), rows = ranked(list[0].rows), top = rows.filter(r => r.place === 1);
     const show = () => showScores(list, '最後排名', note, '確定');
-    if (top.length === rows.length) { show(); return; }   // 大家同分，沒有冠軍
+    if (!PARTY.includes(list[0].kind) || top.length === rows.length) { show(); return; }   // 沒有慶祝的遊戲，或大家同分
     Sfx.cheer(3800);
     Fx.party({ title: `${KIND[list[0].kind]}總冠軍・${top[0].score} 分`, names: top.map(r => r.name), ms: 3800, done: show });
   }
