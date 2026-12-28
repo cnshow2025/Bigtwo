@@ -101,9 +101,7 @@
       if (navigator.vibrate) navigator.vibrate(60);
     }
     lastTurnId = m.turnId;
-    if (m.phase !== 'ended') { if (partying) Fx.stop(); partying = false; }
-    else if (!fresh) { if (!partying) setTimeout(showEnd, 0); }
-    else { partying = true; setTimeout(celebrate, m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900, bigtwo: 1100 }[m.kind] || 900); }
+    if (m.phase === 'ended') setTimeout(showEnd, !fresh ? 0 : m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900, bigtwo: 1100 }[m.kind] || 900);
   }
 
   function react(ev) {
@@ -146,6 +144,7 @@
     if (ev.relay >= 0 && !ev.top) toast(ev.relay === S.you ? '沒人壓隊友的牌，換你先出' : `沒人壓，由${isMate(ev.relay) ? '隊友' : ''} ${S.seats[ev.relay].name} 接著先出`, 2200);
     if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast(kind === 'twentyone' ? '時間到，由電腦決定' : '時間到，由電腦代出');
     else if (ev.timeout && ev.seat === S.you) toast(ev.kind === 'pass' ? '時間到，自動 Pass' : '時間到，自動出最小的牌');
+    if (ev.kind === 'end') setTimeout(() => { if (S && S.result) ((kind === 'twentyone' ? S.you >= 0 && S.result.rows[S.you].delta >= 0 : S.result.winners.includes(S.you)) ? Sfx.win : Sfx.lose)(); }, kind === 'twentyone' ? revealTime() : kind === 'bluff' && S.g.reveal ? 2800 : { redten: 2000, nines: 1200, hearts: 1600, contract: 1600 }[kind] || 0);
   }
 
   // 大老二電腦的程度：開始前選，記在手機裡
@@ -1040,18 +1039,7 @@
   $('pauseDlg').addEventListener('cancel', e => e.preventDefault());
   $('pauseDlg').addEventListener('close', () => { if (S && S.paused && !$('pauseDlg').open) $('pauseDlg').showModal(); });   // 按手機的返回鍵也不會關掉
 
-  // ===== 慶祝：每局的贏家、離開房間時的總冠軍 =====
-  let partying = false;   // 正在慶祝（或等著慶祝），先不要跳出分數
-  function celebrate() {
-    if (!S || S.phase !== 'ended' || !partying) return;
-    // 二十一點每個人各自和莊家比，贏分的都算；沒有人贏就不慶祝
-    const jack = kind === 'twentyone', r = S.result, wins = jack ? r.rows.filter(x => x.delta > 0).map(x => x.seat) : r.winners || [r.winner];
-    if (!wins.length) { partying = false; Sfx.lose(); showEnd(); return; }
-    const mine = wins.includes(S.you), ms = jack || wins.every(i => r.rows[i].bot) ? 2300 : 3800;   // 二十一點一局很短，慶祝也短一點
-    for (const d of ['menuDlg', 'confirmDlg', 'scoreDlg']) if ($(d).open) $(d).close();
-    Sfx.cheer(ms);
-    Fx.party({ title: mine ? (teamed() ? '你們贏了這局！' : wins.length > 1 ? '你和朋友都贏了！' : '你贏了這局！') : '這局的贏家', names: wins.map(i => r.rows[i].name), ms, done: () => { partying = false; if (S && S.phase === 'ended') showEnd(); } });
-  }
+  // ===== 慶祝：離開房間時的總冠軍（每局結束不慶祝，直接看分數） =====
   function finale(boards, k, note) {
     if (!boards.length) return;
     const list = boards.slice().sort((a, b) => (b.kind === k) - (a.kind === k)), rows = ranked(list[0].rows), top = rows.filter(r => r.place === 1);

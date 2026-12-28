@@ -1,4 +1,4 @@
-// 立體特效：贏家慶祝（會轉的獎盃、彩帶、金幣、煙火）和大牌落桌的金光。全部用 canvas 即時畫，不用下載圖片
+// 立體特效：總冠軍慶祝（會轉的獎盃、彩帶、金幣、煙火）和大牌落桌的金光。全部用 canvas 即時畫，不用下載圖片
 window.Fx = (() => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const box = document.getElementById('party'), cv = document.getElementById('fx'), c = cv.getContext('2d');
