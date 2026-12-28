@@ -145,6 +145,13 @@ input { height: 48px; padding: 0 14px; border: 1px solid var(--line); background
 .slot .card { transition: transform .12s; }
 .slot.drag { z-index: 2; position: relative; } .slot.drag .card, .slot.drag .card[aria-pressed=true] { transform: translate(var(--dx, 0), -16px); transition: none; box-shadow: 0 6px 14px #000a; }
 .slot .card[aria-pressed=true] { transform: translateY(-15px); border: 2px solid var(--gold); background: #fff3cf; }
+/* 暫停：橫拿在選單左邊，直拿在左上角 */
+#pauseBtn { position: fixed; top: max(6px, env(safe-area-inset-top)); right: calc(max(8px, env(safe-area-inset-right)) + 50px); padding: 0; width: 44px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+#pauseBtn[hidden] { display: none; }
+#pauseBtn i { width: 5px; height: 18px; border-radius: 1px; background: currentColor; }
+@media (orientation: portrait) { #pauseBtn { right: auto; left: max(8px, env(safe-area-inset-left)); } }
+#pauseDlg { text-align: center; justify-items: center; width: min(360px, calc(100vw - 24px)); }
+#pauseDlg p { margin: 0; } #resumePlay { width: 100%; height: 60px; font-size: 22px; }
 #menuBtn { position: fixed; top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); padding: 0; width: 44px; font-size: 20px; }
 
 @keyframes toss { from { transform: translate(var(--fx, 0), var(--fy, 60px)) scale(.8); opacity: 0; } }

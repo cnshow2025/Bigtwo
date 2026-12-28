@@ -1,4 +1,4 @@
-// 累積分數：每個遊戲分開、回大廳不歸零、電腦也算、存檔還在、歸零只清現在的遊戲
+// 累積分數和暫停：每個遊戲分開、回大廳不歸零、電腦也算、存檔還在、歸零只清現在的遊戲
 const test = require('node:test');
 const assert = require('node:assert');
 const { createGame } = require('../public/engine.js');
@@ -37,4 +37,37 @@ test('累積分數跨局、跨大廳、跨遊戲', async () => {
   r.send({ t: 'resetScore' });
   assert.deepEqual(r.s.boards.map(b => b.kind), ['bigtwo']);
   r.game.stop();
+});
+
+test('暫停：計時和電腦都停住、不能出牌、離線重連還在、別人也能按繼續', async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  for (const kind of ['bigtwo', 'hearts', 'twentyone', 'bluff', 'contract', 'nines']) {
+    const cfg = { TURN_TIME: 20, BOT_DELAY: 5, HOLD: 20, AWAY_DELAY: 5 }, S = [], link = [], on = [true, true, true];
+    const game = createGame({ kind, config: cfg });
+    const join = i => { link[i] = game.attach({ send: m => { if (m.t === 'state') S[i] = JSON.parse(JSON.stringify(m)); }, isOpen: () => on[i], close() {} }); link[i].message({ t: 'join', token: 'token-000' + i, name: 'P' + i }); };
+    join(0); join(1);
+    link[1].message({ t: 'pause', on: true });
+    assert.equal(S[0].paused, null, '大廳不能暫停');
+    link[0].message({ t: 'start' });
+    await wait(40);
+    link[1].message({ t: 'pause', on: true });
+    assert.deepEqual([S[0].paused, S[0].ev.kind], [{ seat: 1, name: 'P1' }, 'pause'], kind);
+    const look = () => JSON.stringify([S[0].turnId, S[0].seats.map(s => s.count), S[0].table, S[0].g]);
+    const was = look();
+    for (const i of [0, 1]) for (const t of ['play', 'pass', 'react', 'pick']) link[i].message({ t, what: 'let', do: 'stand', cards: S[i].hand.slice(0, 1), turnId: S[i].turnId });
+    on[1] = false; link[1].closed();   // 按暫停的人離開
+    await wait(1200);                  // 超過每秒檢查一次的代選
+    assert.equal(look(), was, kind + ' 暫停時牌局不動');
+    on[1] = true; join(1);
+    assert.equal(S[1].paused.seat, 1);
+    const saved = JSON.parse(JSON.stringify(game.save()));
+    link[0].message({ t: 'pause', on: false });
+    assert.equal(S[1].paused, null);
+    for (let n = 0; n < 200 && look() === was; n++) await wait(10);
+    assert.notEqual(look(), was, kind + ' 繼續後照常進行');
+    game.stop();
+    const again = createGame({ config: cfg, saved });
+    assert.equal(again.save().paused.name, 'P1', '房主重開 App 還是暫停');
+    again.stop();
+  }
 });

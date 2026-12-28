@@ -54,6 +54,7 @@
     let turn = -1;              // 輪到哪個座位
     let turnId = 0;             // 每換一手就加一，避免慢到的訊息出錯牌
     let deadline = 0;
+    let paused = null;          // 有人按了暫停：{ seat, name }。計時和電腦都停住，誰都可以按繼續
     let table = null;           // 桌上要壓的牌 { seat, type, key, cards }
     let shown = null;           // 畫面上最後一手牌（一輪結束後還留著給大家看）
     let finished = [];          // 大老二已經出完牌的座位，照名次排
@@ -90,7 +91,7 @@
     function stateFor(p) {
       const you = seatOf(p);
       return {
-        t: 'state', kind, level, team, banker, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
+        t: 'state', kind, level, team, banker, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, paused, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
         seats: seats.map((s, i) => ({
           taken: !!s.person || s.bot, name: s.person || s.bot ? nameOf(i) : '', bot: s.bot, online: s.bot || online(s.person),
           count: s.hand.length, passed: s.passed, score: s.person || s.bot ? scoreOf(i) : 0,
@@ -188,7 +189,7 @@
       holdTimers.forEach(clearTimeout);
       holdTimers = [];
       turnTimer = null;
-      if (phase !== 'playing') return;
+      if (phase !== 'playing' || paused) return;   // 按繼續時會再進來，重新計時
       if (g && g.hold) {   // 吹牛：等其他人決定要不要抓
         deadline = Date.now() + HOLD;
         if (!anyOnline()) return;
@@ -394,6 +395,7 @@
       clearTimeout(turnTimer);
       holdTimers.forEach(clearTimeout);
       phase = 'lobby';
+      paused = null;
       turn = -1;
       g = null;
       table = shown = result = null;
@@ -446,17 +448,24 @@
         switch (m.t) {
           case 'play':
           case 'pass':
-            if (phase !== 'playing' || seat !== turn || m.turnId !== turnId) return send(me, stateFor(me));
+            if (phase !== 'playing' || paused || seat !== turn || m.turnId !== turnId) return send(me, stateFor(me));
             if (g) err = doMove(seat, m.t, Array.isArray(m.cards) && m.cards.length === 1 ? m.cards[0] : -1, false, { sign: m.sign, to: m.to, do: m.do, cards: m.cards, rank: m.rank, suit: m.suit });
             else err = m.t === 'play' ? doPlay(seat, m.cards) : doPass(seat);
             break;
           case 'react':
-            if (phase !== 'playing' || seat < 0 || !g || !g.hold || m.turnId !== turnId) return send(me, stateFor(me));
+            if (phase !== 'playing' || paused || seat < 0 || !g || !g.hold || m.turnId !== turnId) return send(me, stateFor(me));
             err = doReact(seat, m.what);
             break;
           case 'pick':
-            if (phase !== 'playing' || seat < 0 || !g || !g.passing || m.turnId !== turnId) return send(me, stateFor(me));
+            if (phase !== 'playing' || paused || seat < 0 || !g || !g.passing || m.turnId !== turnId) return send(me, stateFor(me));
             err = doPick(seat, m.cards);
+            break;
+          case 'pause':   // 坐著的人都可以暫停；回來後誰按繼續都行，免得按的人沒回來大家卡住
+            if (phase !== 'playing' || (seat < 0 && me !== host) || typeof m.on !== 'boolean' || m.on === !!paused) return;
+            paused = m.on ? { seat, name: me.name } : null;
+            event(m.on ? 'pause' : 'resume', seat);
+            schedule();
+            broadcast();
             break;
           case 'sit': {   // 大廳裡換到別的空位
             const to = seats[m.seat];
@@ -516,7 +525,7 @@
 
     const housekeeping = setInterval(() => {
       // 傳牌時斷線的人由電腦代選，不用讓大家等
-      if (phase === 'playing' && g && g.passing && anyOnline()) autoPick(s => s.person && !online(s.person) && Date.now() - s.person.goneAt > AWAY_DELAY);
+      if (phase === 'playing' && !paused && g && g.passing && anyOnline()) autoPick(s => s.person && !online(s.person) && Date.now() - s.person.goneAt > AWAY_DELAY);
       const a = phase === 'lobby' && tidyLobby();
       const b = pickHost();
       if (a || b) broadcast();
@@ -527,7 +536,7 @@
       return {
         people: [...people.values()].map(p => ({ token: p.token, name: p.name, scores: p.scores })),
         seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed })),
-        played, botScores, kind, level, team, banker, gone, g, host: host ? host.token : null, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
+        played, botScores, kind, level, team, banker, gone, g, host: host ? host.token : null, paused, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
       };
     }
     function load(d) {
@@ -543,6 +552,7 @@
       level = d.level === 'master' ? 'master' : 'normal';
       team = !!d.team;
       banker = d.banker === 'turn' ? 'turn' : 'bot';
+      paused = (d.phase === 'playing' && d.paused) || null;
       gone = d.gone || [];
       finished = d.finished || [];
       if (!d.finished) for (const p of people.values()) delete p.scores.bigtwo;   // 舊版是扣分制，和名次分不能加在一起

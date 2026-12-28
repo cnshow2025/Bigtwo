@@ -80,6 +80,7 @@
     $('lobby').hidden = m.phase !== 'lobby';
     $('game').hidden = m.phase === 'lobby';
     if (m.phase !== 'ended' && $('endDlg').open) $('endDlg').close();
+    drawPause();
     if (m.phase === 'lobby') {
       selected.clear();
       for (const d of ['menuDlg', 'confirmDlg']) if ($(d).open) $(d).close();
@@ -105,6 +106,7 @@
 
   function react(ev) {
     const name = ev.seat >= 0 ? S.seats[ev.seat].name : '';
+    if (ev.kind === 'resume') toast(`${ev.seat === S.you ? '你' : name || '房主'}按了繼續，重新計時`, 2000);
     if (ev.kind === 'deal') Sfx.deal();
     if (ev.kind === 'pass' || ev.kind === 'cover') Sfx.pass();
     if (ev.kind === 'lay' || ev.kind === 'throw') Sfx.play(1);
@@ -1007,7 +1009,7 @@
 
   // ===== 倒數 =====
   setInterval(() => {
-    if (!S || S.phase !== 'playing') return;
+    if (!S || S.phase !== 'playing' || S.paused) return;
     const left = Math.max(0, deadline - performance.now()), sec = Math.ceil(left / 1000);
     const clocks = document.querySelectorAll('.turn .clock');
     if (!clocks.length) return;
@@ -1018,6 +1020,23 @@
     });
     if ((myTurn() || picking()) && sec <= 5 && sec > 0 && sec !== lastTick) { lastTick = sec; Sfx.tick(); }
   }, 200);
+
+  // ===== 暫停：整桌一起停，誰都可以按繼續 =====
+  function drawPause() {
+    const p = S.paused, d = $('pauseDlg');
+    $('pauseBtn').hidden = S.phase !== 'playing' || S.you < 0;
+    if (!p) { if (d.open) d.close(); return; }
+    $('pauseText').textContent = `${p.seat === S.you ? '你' : p.name}暫停了遊戲`;
+    $('pauseNote').textContent = S.you < 0 ? '等他們按繼續。' : p.seat === S.you ? '可以先離開，牌會留著。回來後按「繼續遊戲」。' : `等 ${p.name} 回來，再按「繼續遊戲」。`;
+    $('resumePlay').hidden = S.you < 0 && !S.isHost;
+    if (d.open) return;
+    for (const x of ['menuDlg', 'confirmDlg', 'rankDlg', 'suitDlg']) if ($(x).open) $(x).close();
+    d.showModal();
+  }
+  $('pauseBtn').onclick = () => sendMsg({ t: 'pause', on: true });
+  $('resumePlay').onclick = () => sendMsg({ t: 'pause', on: false });
+  $('pauseDlg').addEventListener('cancel', e => e.preventDefault());
+  $('pauseDlg').addEventListener('close', () => { if (S && S.paused && !$('pauseDlg').open) $('pauseDlg').showModal(); });   // 按手機的返回鍵也不會關掉
 
   // ===== 結算 =====
   function showEnd() {

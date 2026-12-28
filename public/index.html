@@ -121,8 +121,15 @@
     </div>
   </div>
   <div id="hand" role="group" aria-label="你的手牌"></div>
+  <button id="pauseBtn" aria-label="暫停"><i></i><i></i></button>
   <button id="menuBtn" aria-label="選單">☰</button>
 </main>
+
+<dialog id="pauseDlg">
+  <h2 id="pauseText" tabindex="-1" autofocus></h2>
+  <p class="note" id="pauseNote"></p>
+  <button id="resumePlay" class="primary">繼續遊戲</button>
+</dialog>
 
 <dialog id="menuDlg">
   <div class="col">
