@@ -103,7 +103,7 @@
     lastTurnId = m.turnId;
     if (m.phase !== 'ended') { if (partying) Fx.stop(); partying = false; }
     else if (!fresh) { if (!partying) setTimeout(showEnd, 0); }
-    else { partying = PARTY.includes(m.kind); setTimeout(partying ? celebrate : showEnd, m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900, bigtwo: 1100 }[m.kind] || 900); }
+    else { partying = true; setTimeout(celebrate, m.kind === 'twentyone' ? revealTime() + 1300 : m.kind === 'bluff' && m.g.reveal ? 3200 : { redten: 2300, nines: 1500, hearts: 1900, contract: 1900, bigtwo: 1100 }[m.kind] || 900); }
   }
 
   function react(ev) {
@@ -138,7 +138,7 @@
     if (e.kind === 'trick') { Sfx.play(1); if (e.pts) setTimeout(() => (e.pts >= 13 ? Sfx.bomb : Sfx.take)(false), 350); }
     if (ev.kind === 'play') {
       const bomb = ev.type === 'four' || ev.type === 'sf';
-      if (bomb) { const t = $('game'); t.classList.remove('slam'); void t.offsetWidth; t.classList.add('slam'); setTimeout(() => { if (S) Fx.slam($('played')); }, 380); Sfx.bomb(); toast(`${name} ${R.TYPE_NAME[ev.type]}！`); } else Sfx.play(S.shown.cards.length);
+      if (bomb) { const t = $('game'); t.classList.remove('slam'); void t.offsetWidth; t.classList.add('slam'); setTimeout(() => { if (S) Fx.slam($('played')); }, 250); setTimeout(() => t.classList.remove('slam'), 900); Sfx.bomb(); toast(`${name} ${R.TYPE_NAME[ev.type]}！`); } else Sfx.play(S.shown.cards.length);
       if (ev.top && S.phase === 'playing') toast(`${ev.type === 'pair' ? '這對 2' : '黑桃 2'} 沒人壓得過，${S.turn === S.you ? '你' : S.seats[S.turn].name}先出`, 2000);
       if (ev.place) { Sfx.win(); toast(`${ev.seat === S.you ? '你' : name} 出完了，第 ${ev.place} 名！`, 2400); }
       if (ev.left === 1) { Sfx.last(); toast(`${name} 剩最後一張！`); }
@@ -146,7 +146,6 @@
     if (ev.relay >= 0 && !ev.top) toast(ev.relay === S.you ? '沒人壓隊友的牌，換你先出' : `沒人壓，由${isMate(ev.relay) ? '隊友' : ''} ${S.seats[ev.relay].name} 接著先出`, 2200);
     if (ev.timeout && ev.seat === S.you && kind !== 'bigtwo') toast(kind === 'twentyone' ? '時間到，由電腦決定' : '時間到，由電腦代出');
     else if (ev.timeout && ev.seat === S.you) toast(ev.kind === 'pass' ? '時間到，自動 Pass' : '時間到，自動出最小的牌');
-    if (ev.kind === 'end' && !PARTY.includes(kind)) setTimeout(() => { if (S && S.result) ((kind === 'twentyone' ? S.you >= 0 && S.result.rows[S.you].delta >= 0 : S.result.winners.includes(S.you)) ? Sfx.win : Sfx.lose)(); }, kind === 'twentyone' ? revealTime() : kind === 'bluff' && S.g.reveal ? 2800 : { redten: 2000, nines: 1200, hearts: 1600, contract: 1600 }[kind] || 0);
   }
 
   // 大老二電腦的程度：開始前選，記在手機裡
@@ -1042,20 +1041,22 @@
   $('pauseDlg').addEventListener('close', () => { if (S && S.paused && !$('pauseDlg').open) $('pauseDlg').showModal(); });   // 按手機的返回鍵也不會關掉
 
   // ===== 慶祝：每局的贏家、離開房間時的總冠軍 =====
-  const PARTY = ['bigtwo'];   // 哪些遊戲有慶祝
   let partying = false;   // 正在慶祝（或等著慶祝），先不要跳出分數
   function celebrate() {
     if (!S || S.phase !== 'ended' || !partying) return;
-    const r = S.result, wins = r.winners || [r.winner], mine = wins.includes(S.you), ms = wins.every(i => r.rows[i].bot) ? 2300 : 3800;
+    // 二十一點每個人各自和莊家比，贏分的都算；沒有人贏就不慶祝
+    const jack = kind === 'twentyone', r = S.result, wins = jack ? r.rows.filter(x => x.delta > 0).map(x => x.seat) : r.winners || [r.winner];
+    if (!wins.length) { partying = false; Sfx.lose(); showEnd(); return; }
+    const mine = wins.includes(S.you), ms = jack || wins.every(i => r.rows[i].bot) ? 2300 : 3800;   // 二十一點一局很短，慶祝也短一點
     for (const d of ['menuDlg', 'confirmDlg', 'scoreDlg']) if ($(d).open) $(d).close();
     Sfx.cheer(ms);
-    Fx.party({ title: mine ? (wins.length > 1 ? '你們贏了這局！' : '你贏了這局！') : '這局的贏家', names: wins.map(i => r.rows[i].name), ms, done: () => { partying = false; if (S && S.phase === 'ended') showEnd(); } });
+    Fx.party({ title: mine ? (teamed() ? '你們贏了這局！' : wins.length > 1 ? '你和朋友都贏了！' : '你贏了這局！') : '這局的贏家', names: wins.map(i => r.rows[i].name), ms, done: () => { partying = false; if (S && S.phase === 'ended') showEnd(); } });
   }
   function finale(boards, k, note) {
     if (!boards.length) return;
     const list = boards.slice().sort((a, b) => (b.kind === k) - (a.kind === k)), rows = ranked(list[0].rows), top = rows.filter(r => r.place === 1);
     const show = () => showScores(list, '最後排名', note, '確定');
-    if (!PARTY.includes(list[0].kind) || top.length === rows.length) { show(); return; }   // 沒有慶祝的遊戲，或大家同分
+    if (top.length === rows.length) { show(); return; }   // 大家同分，沒有冠軍
     Sfx.cheer(3800);
     Fx.party({ title: `${KIND[list[0].kind]}總冠軍・${top[0].score} 分`, names: top.map(r => r.name), ms: 3800, done: show });
   }

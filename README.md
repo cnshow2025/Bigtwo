@@ -155,7 +155,7 @@
 - `scripts/deploy.sh`：把 `public/` 上線到 GitHub Pages（`gh-pages` 分支）。
 - `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`、`twentyone.js`、`bluff.js`、`contract.js`、`eights.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
 - `public/master.js`：大老二的「高手」電腦。
-- `public/look3d.css`、`public/fx.js`：大老二的立體牌桌、贏家慶祝動畫。
+- `public/look3d.css`、`public/fx.js`：立體牌桌、贏家慶祝動畫。
 - `public/index.html`、`style.css`、`game.js`、`sfx.js`：手機畫面、操作、音效。
 - `public/qrcode.js`：開源 QR code 程式（Kazuhiko Arase，MIT 授權）。
 - `test/`：自動測試，執行 `npm test`。
