@@ -48,6 +48,10 @@
       <span class="fan"><i class="back"></i><i class="back"></i><i class="red">8<br>♥&#xFE0E;</i></span>
       <b>吹牛</b><small>蓋著出，可以說謊</small>
     </button>
+    <button class="pick" data-kind="bingo">
+      <span class="fan balls"><i>7</i><i class="hit">15</i><i>23</i></span>
+      <b>賓果</b><small>先連成 3 條線</small>
+    </button>
   </div>
   <div class="row">
     <button id="resumeBtn" class="primary" hidden></button>
@@ -304,6 +308,23 @@
   <h3>其他</h3>
   <p>每次 30 秒。逾時由電腦代出，只會出真的牌或 Pass。斷線時由電腦代打。</p>
   </section>
+  <section data-rules="bingo">
+  <h3>目標</h3>
+  <p>最先在自己的盤子上連成 3 條線。橫、直、斜連滿 5 格都算一條。</p>
+  <h3>怎麼玩</h3>
+  <ul>
+    <li>每人一張 5×5 的盤子，1 到 25 各一格，每個人排法都不同</li>
+    <li>開始前不喜歡自己的盤子，可以按「換一張」，好了就按「開始」</li>
+    <li>輪到你時，點盤子上的一個號碼把它喊出來。四個人的盤子都會劃掉這個號碼</li>
+    <li>看不到別人的盤子，但看得到他們連了幾條。框變紅色，表示他差一格就贏了</li>
+  </ul>
+  <h3>小技巧</h3>
+  <p>先喊中間和斜線上的號碼，一格可以同時幫到好幾條線。</p>
+  <h3>計分</h3>
+  <p>連成 3 條的人得 3 分，同時連成的都算贏。其他人連幾條就得幾分。每局輪流當第一家。</p>
+  <h3>其他</h3>
+  <p>每次 30 秒，逾時或斷線由電腦代喊。</p>
+  </section>
   <section data-rules="twentyone">
   <h3>目標</h3>
   <p>每個人各自和莊家比，牌加起來比莊家大就贏，但不能超過 21 點。2 到 10 照點數，J、Q、K 是 10 點，A 是 1 點或 11 點。</p>
@@ -339,6 +360,7 @@
 <script src="master.js"></script>
 <script src="twentyone.js"></script>
 <script src="bluff.js"></script>
+<script src="bingo.js"></script>
 <script src="engine.js"></script>
 <script src="peerjs.min.js"></script>
 <script src="net.js"></script>

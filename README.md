@@ -1,4 +1,4 @@
-# 撲克牌：大老二、撿紅點、排七、九九、傷心小棧、二十一點、吹牛（可安裝成 App）
+# 撲克牌：大老二、撿紅點、排七、九九、傷心小棧、二十一點、吹牛、賓果（可安裝成 App）
 
 **https://cnshow2025.github.io/Bigtwo/**
 
@@ -119,6 +119,13 @@
 - 大家都 Pass，這疊牌拿掉，由最後出牌的人重新開始。
 - 有人出完而且沒被抓到說謊就結束，照剩下的張數得 3、2、1、0 分。
 
+## 賓果規則
+
+- 每人一張 5×5 的盤子，1 到 25 各一格，排法都不同。開始前可以「換一張」。
+- 輪流喊一個號碼，四個人的盤子都劃掉。橫、直、斜連滿 5 格算一條線。
+- 先連成 3 條的人得 3 分，同時連成的都算贏；其他人連幾條就得幾分。
+- 看不到別人的盤子，只看得到連了幾條、是不是差一格就贏。
+
 ## 操作
 
 - 點牌選取。大老二可以按住牌左右拖動，自己排順序；先選好幾張再拖其中一張，會整組一起移。按「按大小排」或「按花色排」恢復自動排。「最佳排法」會自動拆成最省手數的組合。
@@ -140,7 +147,7 @@
 - `public/sw.js`、`manifest.json`：安裝與離線。
 - `public/peerjs.min.js`：開源 WebRTC 連線程式 PeerJS（MIT 授權）。
 - `scripts/deploy.sh`：把 `public/` 上線到 GitHub Pages（`gh-pages` 分支）。
-- `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`、`twentyone.js`、`bluff.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
+- `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`、`twentyone.js`、`bluff.js`、`bingo.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
 - `public/master.js`：大老二的「高手」電腦。
 - `public/look3d.css`、`public/fx.js`：立體牌桌、離開時的總冠軍慶祝動畫。
 - `public/index.html`、`style.css`、`game.js`、`sfx.js`：手機畫面、操作、音效。

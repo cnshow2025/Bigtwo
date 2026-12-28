@@ -1,15 +1,15 @@
 // 牌局核心：座位、發牌、輪流、計時、計分、斷線代打。不管資料怎麼傳，所以兩種玩法共用：
 //   server.js（Termux，區域網路）和 net.js（PWA，房主的手機當伺服器）
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'), require('./twentyone.js'), require('./bluff.js'));
-  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master, root.TwentyOne, root.Bluff);
-})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master, TwentyOne, Bluff) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rules.js'), require('./redten.js'), require('./sevens.js'), require('./nines.js'), require('./hearts.js'), require('./master.js'), require('./twentyone.js'), require('./bluff.js'), require('./bingo.js'));
+  else root.Engine = factory(root.Rules, root.RedTen, root.Sevens, root.Nines, root.Hearts, root.Master, root.TwentyOne, root.Bluff, root.Bingo);
+})(typeof self !== 'undefined' ? self : this, function (R, RedTen, Sevens, Nines, Hearts, Master, TwentyOne, Bluff, Bingo) {
   // 所有遊戲共用座位、計時、分數、斷線處理。大老二的牌局寫在下面；其他遊戲照同一套介面寫在自己的檔案：
   //   start 發牌、move 出牌、finish 結算、view 大家看得到的資料、auto 電腦出牌、slow 電腦要想多久（倍數）
-  //   傷心小棧、二十一點多一個 pick：開打前四個人同時選（傳給別人的牌、要押多少）
+  //   傷心小棧、二十一點、賓果多一個 pick：開打前四個人同時選（傳給別人的牌、要押多少、要不要換盤子）
   //   吹牛出完牌後有一小段時間（g.hold），其他人都可以 react（抓、放過）；時間到就 settle
   //   二十一點有 STAKE：每個人一開始就有的分數，用完會補
-  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts, twentyone: TwentyOne, bluff: Bluff };
+  const MODS = { bigtwo: null, redten: RedTen, sevens: Sevens, nines: Nines, hearts: Hearts, twentyone: TwentyOne, bluff: Bluff, bingo: Bingo };
   // 遊戲參數（毫秒）
   const DEFAULTS = {
     TURN_TIME: 30000,   // 每手限時

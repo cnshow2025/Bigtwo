@@ -81,6 +81,18 @@
 #game #playBtn.grab:enabled { background: linear-gradient(#ff9a86, #e8462e); box-shadow: inset 0 2px 0 #ffd3c9, 0 5px 0 #7f1f12, 0 0 18px #ff6a5599; }
 #game button:where(:not(.card, #board)):active:enabled { transform: translateY(4px); box-shadow: inset 0 2px 5px #0006, 0 1px 0 #132643; }
 
+/* ===== 賓果盤子：木盤上的方塊，喊到的壓下去蓋金印 ===== */
+#game #played.bingo { background: linear-gradient(#8a5a35, #5b3420); box-shadow: inset 0 2px 0 #c08a5a, 0 6px 0 #331b0d, 0 14px 18px #000a; }
+#game #played .ball { background: linear-gradient(160deg, #fffefa, #ece2ca); color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 3px 0 #a99d80, 0 5px 5px #0007; }
+#game #played.mine .ball:enabled { box-shadow: inset 0 1px 0 #fff, inset 0 0 0 2px #f0b840, 0 3px 0 #a99d80, 0 5px 5px #0007; }
+#game #played .ball.hit { transform: translateY(2px); background: radial-gradient(circle, #d99a28 0 56%, #7a4a26 58%); color: #2a1500; box-shadow: inset 0 3px 5px #0009; }
+#game #played .ball.line { background: linear-gradient(#ffe27a, #f0a81c); color: #5a1a08; box-shadow: inset 0 2px 0 #fff6c8, 0 0 10px #ffd04399; }
+#game #played .ball.last { outline: 3px solid #fff; outline-offset: -1px; }
+#game #played .ball.tip { background: linear-gradient(#c9f2c6, #7cc47f); }
+#game #played .ball.pop { animation: stamp .3s ease-out; } #game #played .ball.flash { animation: flash .7s ease-out; }
+@keyframes stamp { from { transform: scale(1.7) rotate(-14deg); opacity: 0; } 70% { transform: scale(.92); opacity: 1; } }
+@keyframes flash { 30% { transform: scale(1.14); filter: brightness(1.5); } }
+
 /* ===== 贏家慶祝 ===== */
 #party { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: radial-gradient(70% 70% at 50% 45%, #2a1c08e6, #07090ff2 75%); animation: dusk .3s backwards; cursor: pointer; }
 #party::before { content: ""; position: absolute; left: 50%; top: 42%; width: 200vmax; height: 200vmax; margin: -100vmax; background: repeating-conic-gradient(#ffd46a30 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(#000 0, transparent 52%); mask: radial-gradient(#000 0, transparent 52%); animation: rays 26s linear infinite; }
