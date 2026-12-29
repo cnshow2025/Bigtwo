@@ -709,7 +709,7 @@
     const can = !myTurn() || kind === 'bigtwo' || kind === 'bluff' ? null : kind === 'sevens' || ['nines', 'hearts'].includes(kind) ? playable() : S.hand.filter(c => P.takes(c, S.g.table).length);
     const auto = S.hand.slice().sort((a, b) => (bySuit ? R.suit(a) - R.suit(b) || val(a) - val(b) : val(a) - val(b)));
     const manual = kind === 'bigtwo' && Array.isArray(order) && S.hand.every(c => order.includes(c));
-    const cards = manual ? order.filter(c => S.hand.includes(c)) : auto;
+    const cards = manual ? [...new Set(order)].filter(c => S.hand.includes(c)) : auto;
     $('hand').replaceChildren(...cards.map((c, i) => {
       const slot = el('div', 'slot' + (i === cards.length - 1 ? ' end' : '')), b = cardEl(c, 'button');
       slot.style.setProperty('--i', i);
@@ -844,20 +844,24 @@
     btn.setAttribute('aria-pressed', on);
     drawActions();
   }
-  let drag = null;   // { btn, id, x0, on, ... }
+  let drag = null;   // { c, id, x0, on, ... }
+  // 按住之後手牌可能重畫過（別人剛好出牌），所以記牌的號碼，要用時再找畫面上現在的那一張
+  const heldCard = () => [...$('hand').querySelectorAll('.card')].find(b => Number(b.dataset.c) === drag.c);
   $('hand').addEventListener('pointerdown', e => {
     const b = e.target.closest('.card');
     if (!b || drag || kind === 'twentyone') return;
     if (kind !== 'bigtwo') return choose(Number(b.dataset.c));
-    drag = { btn: b, id: e.pointerId, x0: e.clientX, on: false };
+    drag = { c: Number(b.dataset.c), id: e.pointerId, x0: e.clientX, on: false };
   });
   // 開始拖：拖的牌如果已經選取，就把選取的牌整組一起移
   function dragStart() {
-    const slots = [...$('hand').children], me = drag.btn.parentElement;
-    const mine = drag.btn.getAttribute('aria-pressed') === 'true' ? slots.filter(x => x.firstChild.getAttribute('aria-pressed') === 'true') : [me];
+    const btn = heldCard();
+    if (!btn) { drag = null; return; }   // 這張已經出掉了
+    const slots = [...$('hand').children], me = btn.parentElement;
+    const mine = btn.getAttribute('aria-pressed') === 'true' ? slots.filter(x => x.firstChild.getAttribute('aria-pressed') === 'true') : [me];
     const left = slots[0].getBoundingClientRect().left, n = slots.length;
     Object.assign(drag, {
-      on: true, slots, mine, rest: slots.filter(x => !mine.includes(x)), left, at: mine.indexOf(me),
+      on: true, width: innerWidth, slots, mine, rest: slots.filter(x => !mine.includes(x)), left, at: mine.indexOf(me),
       pitch: n > 1 ? (slots[n - 1].getBoundingClientRect().left - left) / (n - 1) : 1,
       grab: drag.x0 - me.getBoundingClientRect().left,
     });
@@ -880,14 +884,14 @@
   }
   addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.on) { if (Math.abs(e.clientX - drag.x0) < 8 || $('hand').children.length < 2) return; dragStart(); }
+    if (!drag.on) { if (Math.abs(e.clientX - drag.x0) < 8 || $('hand').children.length < 2) return; dragStart(); if (!drag) return; }
     dragMove(e.clientX);
   });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
     if (!drag || e.pointerId !== drag.id) return;
-    const d = drag;
+    const d = drag, btn = heldCard();
     drag = null;
-    if (!d.on) { if (t === 'pointerup' && d.btn.isConnected) toggle(d.btn); return; }
+    if (!d.on) { if (t === 'pointerup' && btn) toggle(btn); return; }
     if (t === 'pointerup' && d.list) setOrder(d.list.map(x => Number(x.firstChild.dataset.c)));
     if (S && S.phase !== 'lobby') drawHand();   // 拖的時候手牌可能有變，照最新的重畫
   });
@@ -1081,6 +1085,7 @@
   // 轉手機或視窗大小改變：桌上的牌重新算大小（正在播出牌動畫時也要）
   addEventListener('resize', () => {
     if (!S || S.phase === 'lobby') return;
+    if (drag && drag.on && drag.width !== innerWidth) { drag = null; drawHand(); }   // 拖到一半轉手機：位置都變了，放棄這次拖動
     fitBoard();
     if (kind === 'redten') fitCards($('played'), $('played').children.length);
     if (kind === 'hearts') fitCross();
