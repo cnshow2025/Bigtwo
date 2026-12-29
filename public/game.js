@@ -253,7 +253,7 @@
     $('scoreNote').textContent = note;
     $('scoreRows').replaceChildren(...boards.map(b => {
       const box = el('section', 'board');
-      box.append(el('h3', '', `${KIND[b.kind]}　已打 ${b.played} 局`), ...ranked(b.rows).map(r => rankRow({ ...r, name: r.name + (r.you ? '（你）' : '') + (r.refill ? `（補 ${r.refill} 次）` : '') })));
+      box.append(el('h3', '', `${KIND[b.kind]}　已打 ${b.played} 局`), ...ranked(b.rows).map(r => rankRow({ ...r, name: r.name + (r.refill ? `（補 ${r.refill} 次）` : '') })));
       return box;
     }));
     $('scoreOk').textContent = ok;
@@ -1031,8 +1031,8 @@
       else if (teamed()) cards.textContent = x.left ? '剩 ' : `第 ${x.pts} 名`;   // 有一隊都出完就結束，還有牌的人不分名次
       else cards.textContent = `第 ${x.pts} 名${x.left ? '，剩 ' : ''}`;
       for (const c of x.hand) cards.append(el(R.suit(c) === 1 || R.suit(c) === 2 ? 'i' : 'span', '', R.SUITS[R.suit(c)] + '\uFE0E' + R.RANKS[R.rank(c)]), ' ');
-      const nm = el('b', 'nm');
-      nm.append(Faces.face(S.seats[x.seat].face), el('span', '', x.name + (x.seat === S.you ? '（你）' : isMate(x.seat) ? '（隊友）' : '')));
+      const nm = el('b', 'nm' + (x.seat === S.you ? ' self' : isMate(x.seat) ? ' ally' : ''));   // 自己藍色、隊友藍綠色，不另外加字
+      nm.append(Faces.face(S.seats[x.seat].face), el('span', '', x.name));
       row.append(nm, cards, el('div', 'delta', sign(x.delta)), el('div', 'total', `共 ${x.total}`));
       return row;
     }));
