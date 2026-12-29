@@ -1144,7 +1144,7 @@
   else $('shareBtn').onclick = async () => {
     const url = inviteUrl();
     try {
-      if (navigator.share) await navigator.share({ title: '撲克牌', text: `來打${KIND[kind]}，房號 ${room}`, url });
+      if (navigator.share) await navigator.share({ title: '好玩的桌遊', text: `來打${KIND[kind]}，房號 ${room}`, url });
       else { await navigator.clipboard.writeText(url); $('shareBtn').textContent = '已複製連結'; }
     } catch { /* 使用者取消分享 */ }
   };
