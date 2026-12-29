@@ -1,4 +1,4 @@
-// 卡通人頭：四個電腦角色，加上五個給玩家選的。全部是去背的向量圖，不用下載圖片
+// 卡通人頭：四個電腦角色，加上十個給玩家選的。全部是去背的向量圖，不用下載圖片
 window.Faces = (() => {
   const INK = '#3a2418';
   const eyes = (o = {}) => (o.shut
@@ -45,8 +45,21 @@ window.Faces = (() => {
     ['鴨舌帽', draw({ skin: '#f2c08e', shirt: '#f0b840',
       back: '<path d="M22 40h56v18H22z" fill="#5a3a22"/>',
       front: `<path d="M23 42q0-28 27-28t27 28z" fill="#e2602e"/><path d="M42 15q8-4 16 0l4 27H38z" fill="#f4854f"/><path d="M16 43q34-10 68 0 3 6-3 6-31-7-62 0-6 0-3-6z" fill="#b8441a"/>${eyes()}<path d="M44 66q8 6 15-2" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>${blush()}` })],
+    ['小寶寶', draw({ skin: '#ffdcc0', shirt: '#8fcdf0', collar: '<path d="M32 82q18 16 36 0l3 6q-21 20-42 0z" fill="#fff"/>',
+      front: `<path d="M50 27q-11-3-8-12 3-7 10-4 6 4 1 8-4 2-5-2" fill="none" stroke="#a8683a" stroke-width="3.600" stroke-linecap="round"/><path d="M39 29q3-5 9-4M53 25q6 0 9 5" fill="none" stroke="#a8683a" stroke-width="2.600" stroke-linecap="round"/>${eyes({ r: 5.200 })}${blush('#ff8494')}<ellipse cx="50" cy="68" rx="10.500" ry="7.500" fill="#ffd257"/><circle cx="50" cy="68" r="4.600" fill="#f0853c"/><circle cx="50" cy="75.500" r="4.600" fill="none" stroke="#f0853c" stroke-width="2.400"/>` })],
+    ['老奶奶', draw({ skin: '#f8d3b0', shirt: '#a24a6a', collar: '<path d="M37 82q13 13 26 0l5 5q-18 18-36 0z" fill="#f3e2ea"/>',
+      back: '<circle cx="50" cy="16" r="11.500" fill="#d3d3da"/><path d="M41 14q9 6 18 0M42 20q8 4 16 0" fill="none" stroke="#aeaeb9" stroke-width="1.800"/><path d="M19 58q-5-37 31-38 36 1 31 38-6 6-10 2H29q-4 4-10-2z" fill="#d3d3da"/>',
+      front: `<path d="M22 53q-2-32 28-32 30 0 28 32-3-13-16-19-8-3-12-8-4 5-12 8-13 6-16 19z" fill="#ececf0"/><path d="M50 25v-3M37 32q7-3 11-8M63 32q-7-3-11-8" fill="none" stroke="#bcbcc6" stroke-width="1.600" stroke-linecap="round"/><g transform="translate(62 20)"><path d="M0 0l13-7" stroke="#c9962e" stroke-width="3" stroke-linecap="round"/><circle cx="13" cy="-7" r="4" fill="#d6344a"/></g>${eyes({ shut: true })}${glasses('#b23a55')}${blush('#ff8a8a')}${smile('#b8324a')}<path d="M34 68q-1 4 2 7M66 68q1 4-2 7" fill="none" stroke="#d29d78" stroke-width="1.800" stroke-linecap="round"/>` })],
+    ['新潮男生', draw({ skin: '#f7cba0', shirt: '#22222c', collar: '<path d="M37 84q13 14 26 0" fill="none" stroke="#ffd65c" stroke-width="3.400" stroke-dasharray="4 1.600"/>',
+      front: `<path d="M23 50q-3-17 5-22l-7-6 12-2 0-10 11 6 8-11 7 10 11-5-1 11 11 1-5 9q5 7 2 19-3-9-7-14-6 3-12 0-4 5-11 1-6 4-14 1-6 4-10 12z" fill="#29c3c9"/><path d="M33 20l0-10 11 6 8-11 7 10-3 13q-8-6-23-8z" fill="#7ef0e4"/><path d="M27 46h20.500q1 13-10 13-10 0-10.500-13zM52.500 46H73q-.5 13-10.500 13-11 0-10-13z" fill="#17171d"/><path d="M46 47.500h8M27 47.500l-4-1M73 47.500l4-1" stroke="#17171d" stroke-width="3"/><path d="M31 49l5 7M57 49l5 7" stroke="#8b7bff" stroke-width="3" stroke-linecap="round"/><path d="M43 68q8 5 15-3" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><circle cx="22.500" cy="64" r="2.800" fill="#ffd65c"/>` })],
+    ['古典美人', draw({ skin: '#ffe3cb', shirt: '#d8425a', collar: '<path d="M36 80l14 18 14-18 6 3-15 21H45L30 83z" fill="#fff3e0"/><path d="M36 80l17 22-5 2-18-21z" fill="#f0b840"/>',
+      back: '<g fill="#1f1a22"><ellipse cx="50" cy="16" rx="13" ry="11"/><ellipse cx="29" cy="21" rx="11" ry="10" transform="rotate(-25 29 21)"/><ellipse cx="71" cy="21" rx="11" ry="10" transform="rotate(25 71 21)"/><path d="M20 50q-3-32 30-32 33 0 30 32l3 32q-6 4-11 0V56H28v26q-5 4-11 0z"/></g>',
+      front: `<path d="M22 53q-1-31 28-31 29 0 28 31-5-17-28-25-23 8-28 25z" fill="#2c2530"/><g fill="#ffd257"><circle cx="50" cy="20" r="3.400"/><path d="M76 24l12-7 2 3-12 7z"/><circle cx="87" cy="25" r="1.700"/><circle cx="87" cy="30" r="1.700"/></g><circle cx="87" cy="35" r="2.600" fill="#e2503d"/><g fill="#ff8fa6"><circle cx="24" cy="27" r="4"/><circle cx="31" cy="25" r="4"/><circle cx="25" cy="34" r="4"/><circle cx="33" cy="32" r="4"/></g><circle cx="28.500" cy="29.500" r="3" fill="#ffe27a"/><path d="M50 36q3 4 0 8-3-4 0-8z" fill="#d6243c"/>${brows('#2c2530', 2)}${eyes({ r: 3.600 })}<path d="M35 48l-4-3M65 48l4-3" stroke="${INK}" stroke-width="2.200" stroke-linecap="round"/>${blush('#ff7a8a')}<path d="M44 67q3-3 6-1 3-2 6 1-2 6-6 6t-6-6z" fill="#d1283f"/>` })],
+    ['古代俠客', draw({ skin: '#f3c598', shirt: '#28507a', collar: '<path d="M35 80l15 19 15-19 6 4-15 20H44L29 84z" fill="#eef2f6"/><path d="M35 80l19 24h-8L29 84z" fill="#16304c"/>',
+      back: '<path d="M22 44q-9 24-4 42 9-2 11-12V44zM78 44q9 24 4 42-9-2-11-12V44z" fill="#1c1a1e"/><path d="M76 42l19 8-6 3 5 8-19-11z" fill="#c43a2c"/><ellipse cx="50" cy="14" rx="9.500" ry="9" fill="#1c1a1e"/>',
+      front: `<path d="M22 46q0-26 28-26t28 26q-7-8-28-8t-28 8z" fill="#2a262c"/><path d="M41 19h18l-2 6H43z" fill="#ffd257"/><path d="M34 16h32" stroke="#ffd257" stroke-width="2.800" stroke-linecap="round"/><path d="M22.500 40q27-9 55 0v6q-28-9-55 0z" fill="#d8432f"/><circle cx="50" cy="36.500" r="3.600" fill="#8fe3c4" stroke="#ffd257" stroke-width="1.600"/><path d="M31 48l13 1M69 48l-13 1" stroke="#1c1a1e" stroke-width="3.800" stroke-linecap="round"/><g transform="translate(0 4)">${eyes({ r: 3.200 })}</g><path d="M28 40q-3 14 0 25M72 40q3 14 0 25" fill="none" stroke="#2a262c" stroke-width="4" stroke-linecap="round"/><path d="M43 69q8 4 14-1" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>` })],
   ];
-  // id：'b0' 到 'b3' 是電腦，0 到 4 是玩家選的
+  // id：'b0' 到 'b3' 是電腦，0 到 9 是玩家選的
   function face(id, cls = '') {
     const e = document.createElement('span');
     e.className = 'face' + (cls ? ' ' + cls : '');

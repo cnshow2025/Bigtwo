@@ -149,7 +149,7 @@
 - `scripts/deploy.sh`：把 `public/` 上線到 GitHub Pages（`gh-pages` 分支）。
 - `public/rules.js`、`redten.js`、`sevens.js`、`nines.js`、`hearts.js`、`twentyone.js`、`bluff.js`、`bingo.js`：各個遊戲的規則和電腦玩家，伺服器和手機共用。
 - `public/master.js`：大老二的「高手」電腦。
-- `public/faces.js`：卡通人頭，四個電腦角色和五個給玩家選的。
+- `public/faces.js`：卡通人頭，四個電腦角色和十個給玩家選的。
 - `public/look3d.css`、`public/fx.js`：立體牌桌、離開時的總冠軍慶祝動畫。
 - `public/index.html`、`style.css`、`game.js`、`sfx.js`：手機畫面、操作、音效。
 - `public/qrcode.js`：開源 QR code 程式（Kazuhiko Arase，MIT 授權）。

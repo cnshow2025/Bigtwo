@@ -20,7 +20,7 @@
   };
   const RANK_SCORE = [3, 2, 1, 0];   // 大老二：第一名到第四名各得幾分
   const mateOf = i => (i + 2) % 4;    // 大老二兩人一隊：對面是隊友
-  const FACES = 5;                    // 有幾個人頭可以選（圖在 faces.js）
+  const FACES = 10;                   // 有幾個人頭可以選（圖在 faces.js）
   const BOT_NAMES = ['阿福', '小梅', '老陳', '阿珠'];
 
   // 0 ~ n-1 的公平亂數
