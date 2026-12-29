@@ -393,15 +393,16 @@ dialog ul { margin: 0; padding-left: 20px; }
 }
 
 /* 卡通人頭 */
-.face { flex: none; display: block; width: var(--f, 34px); height: var(--f, 34px); border-radius: 50%; overflow: hidden; border: 2px solid #fff; background: #fff; }
+.face { flex: none; display: block; width: var(--f, 34px); height: var(--f, 34px); filter: drop-shadow(0 0 1px #ffffffd9) drop-shadow(0 2px 2px #0009); }   /* 去背，留一點亮邊和影子，深色頭髮才不會融進背景 */
 .face svg { display: block; width: 100%; height: 100%; }
 /* 進遊戲前：五個人頭選一個 */
 #whoami { display: grid; gap: clamp(8px, 1.4dvh, 14px); }
 #whoami > div:first-child { display: grid; gap: clamp(5px, 1dvh, 10px); }
 #faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; gap: 6px; }
-#joinForm #faces button { width: min(100%, clamp(50px, 9.5dvh, 76px)); height: auto; min-height: 0; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; opacity: .62; }
-#faces .face { width: 100%; height: 100%; border-width: 3px; border-color: transparent; }
-#joinForm #faces button[aria-pressed=true] { opacity: 1; } #faces button[aria-pressed=true] .face { border-color: var(--gold); box-shadow: 0 0 0 3px #f0b84066; }
+#joinForm #faces button { position: relative; width: min(100%, clamp(50px, 9.5dvh, 76px)); height: auto; min-height: 0; aspect-ratio: 1; padding: 0; border: 0; border-radius: 0; background: none; }
+#faces .face { width: 100%; height: 100%; opacity: .5; transform: scale(.84); transform-origin: 50% 100%; transition: transform .12s; }
+#faces button[aria-pressed=true] .face { opacity: 1; transform: scale(1.12); }
+#faces button[aria-pressed=true]::after { content: ""; position: absolute; left: 4%; right: 4%; bottom: -5px; height: 5px; border-radius: 3px; background: var(--gold); }
 @media (orientation: landscape) and (max-height: 520px) {
   #whoami { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px; }
   #faces { grid-template-columns: repeat(5, auto); } #joinForm #faces button { width: calc(var(--mid) + 6px); }
@@ -431,23 +432,31 @@ dialog ul { margin: 0; padding-left: 20px; }
   #game:not([data-kind=bigtwo], [data-kind=bingo]) #actions { gap: 7px; } #game:not([data-kind=bigtwo], [data-kind=bingo]) #actions button { padding: 0 9px; min-width: 0; }
 }
 @media (orientation: portrait) and (max-height: 600px) { #lobbySeats { gap: 6px; } }
-/* 人頭放大、數字小框縮小：人頭幾乎撐滿整個名牌 */
-.opp { padding-top: 2px; padding-bottom: 4px; } .opp, .me { padding-left: 5px; }
-.opp .head { --f: 46px; } .me { height: 58px; padding: 0 9px 4px 4px; } .me .head { --f: 48px; }
-#game .head .count { min-width: 21px; height: 22px; margin-left: -12px; padding: 0 3px; font-size: 15px; border-radius: 4px; }
-#game[data-kind=bingo] .head .count { font-size: 12px; }
-.me .clock { font-size: 14px; min-width: 1.2em; }
+/* 人頭站在名牌前面：底部貼著名牌，頭探出上緣（--up 是探出多少）；剩幾張的小框疊在右下角 */
+.opp, .me { overflow: visible; padding-left: 5px; }
+.opp { padding-top: 2px; padding-bottom: 4px; }
+.fuse { border-radius: 0 0 8px 8px; }
+.head { --up: 0px; position: relative; align-self: flex-end; margin-top: calc(var(--up) * -1); }
+.left .head, .right .head { align-self: center; }
+#game .head .count { min-width: 18px; height: 18px; margin-left: -15px; padding: 0 2px; font-size: 13px; border-radius: 4px; }
+#game[data-kind=bingo] .head .count { font-size: 11px; }
+.me { height: 60px; padding: 0 10px 5px 4px; } .me .head { --f: 80px; } .me .clock { font-size: 14px; min-width: 1.2em; }
+.opp .head { --f: 56px; --up: 12px; } .top .head { --f: 48px; --up: 2px; }
 @media (orientation: portrait) {
-  .left, .right { padding: 6px 6px 8px; } .left .head, .right .head { --f: 64px; } .top .head { --f: 46px; }
-  #game .left .count, #game .right .count { min-width: 24px; height: 25px; margin-left: -16px; font-size: 16px; }
-  .me { height: 66px; } .me .head { --f: 56px; }
+  .left, .right { margin-top: 16px; padding: 0 6px 8px; } .left .head, .right .head { --f: 82px; --up: 18px; } .top .head { --f: 52px; --up: 4px; }
+  .me { height: 62px; margin-top: 30px; } .me .head { --f: 94px; }
+  #game .left .count, #game .right .count { min-width: 20px; height: 20px; margin-left: -20px; font-size: 14px; }
 }
-@media (orientation: portrait) and (max-height: 760px) { .left .head, .right .head { --f: 54px; } .me { height: 56px; } .me .head { --f: 47px; } }
-@media (orientation: portrait) and (max-height: 660px) { .left, .right { padding: 3px 6px 6px; } .left .head, .right .head { --f: 46px; } .top .head { --f: 40px; } .me { height: 48px; } .me .head { --f: 40px; } }
-@media (orientation: landscape) and (max-height: 480px) { .left, .right { padding: 3px 6px 5px 4px; } }
-@media (orientation: landscape) and (max-height: 370px) { .top { padding: 1px 8px 3px 4px; } .opp .head { --f: 42px; } .me { height: 54px; } .me .head { --f: 45px; } }
-@media (orientation: landscape) and (max-width: 640px) { .opp .head { --f: 36px; } .me { height: 50px; padding-right: 6px; } .me .head { --f: 40px; } #game .head .count { min-width: 19px; height: 20px; font-size: 14px; } #game[data-kind=bingo] .head .count { font-size: 11px; } }
-@media (orientation: landscape) and (max-height: 290px) { .opp .head { --f: 31px; } .left, .right { padding-top: 2px; padding-bottom: 4px; } }
+@media (orientation: portrait) and (max-height: 760px) { .left, .right { margin-top: 10px; } .left .head, .right .head { --f: 66px; --up: 13px; } .me { height: 52px; margin-top: 18px; } .me .head { --f: 72px; } }
+@media (orientation: portrait) and (max-height: 660px) { .left, .right { margin-top: 6px; padding: 0 6px 5px; } .left .head, .right .head { --f: 54px; --up: 10px; } .top .head { --f: 44px; --up: 4px; } .me { height: 46px; margin-top: 10px; } .me .head { --f: 58px; } }
+@media (orientation: landscape) and (max-height: 480px) { .left, .right { padding: 0 6px 5px 4px; margin-bottom: 14px; } .left .head, .right .head { align-self: flex-end; } }
+@media (orientation: landscape) and (max-height: 370px) { .top { padding: 0 8px 3px 4px; } .opp .head { --f: 50px; } .top .head { --f: 44px; } .me { height: 52px; } .me .head { --f: 66px; } }
+@media (orientation: landscape) and (max-width: 680px) { .opp .head { --f: 44px; --up: 9px; } .top .head { --f: 38px; --up: 2px; } .left, .right { margin-bottom: 9px; } .me { height: 48px; padding-right: 6px; } .me .head { --f: 58px; } #game .head .count { min-width: 17px; height: 17px; font-size: 12px; margin-left: -14px; } #game[data-kind=bingo] .head .count { font-size: 10px; } }
+@media (orientation: landscape) and (max-height: 290px) { .opp .head { --f: 38px; --up: 7px; } .top .head { --f: 34px; --up: 2px; } .left, .right { margin-bottom: 6px; } .me .head { --f: 54px; } }
+.lseat { --f: 42px; } .lseat .face { margin-top: -10px; }
+@media (orientation: landscape) { .lseat { --f: 38px; column-gap: 4px; } .lseat .face { margin-top: -8px; } }
+@media (orientation: landscape) and (max-height: 340px) { .lseat .face { --f: 36px; left: -12px; top: -6px; } }
+@media (orientation: portrait) and (max-height: 660px) { .lseat { --f: 33px; } }
 /* 結算、總冠軍 */
-.erow .nm { --f: 28px; display: flex; align-items: center; gap: 6px; } .erow .nm .face { border-color: #d9c99b; }
+.erow .nm { --f: 28px; display: flex; align-items: center; gap: 6px; }
 #partyNames b { --f: 1.05em; display: flex; align-items: center; gap: 8px; }

@@ -15,6 +15,7 @@
 #game .opp.ally { background: linear-gradient(#2b7c87, #174b54); }
 #game .opp.done, #game .me.done { background: linear-gradient(#4f8c55, #2c5531); }
 #game .opp.aim { background: linear-gradient(#4f8c55, #2c5531); }
+#game .passed { opacity: 1; filter: brightness(.55) saturate(.75); }   /* Pass：變暗，不要透明 */
 #game .turn { box-shadow: inset 0 1px 0 #ffffff45, 0 3px 0 #0c1a30, 0 0 18px 2px #f0b84099; }
 #game .count { background: linear-gradient(#fffdf6, #efe6cf); box-shadow: 0 calc(var(--n, 1) * .25px) 0 #a99d80, 0 calc(var(--n, 1) * .25px + 2px) 4px #000a; }
 #game .count.low { background: linear-gradient(#e5533f, #b52618); }
