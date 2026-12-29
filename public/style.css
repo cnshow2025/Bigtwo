@@ -461,3 +461,14 @@ dialog ul { margin: 0; padding-left: 20px; }
 .erow .nm { --f: 34px; display: flex; align-items: center; gap: 6px; }
 .erow .self, #scoreRows .rank.you b { color: #1457c4; } .erow .ally { color: #0b7480; }
 #partyNames b { --f: 1.05em; display: flex; align-items: center; gap: 8px; }
+
+/* 首頁下面的按鈕：直拿時和遊戲格子一樣寬，一排兩個；橫拿加高加寬 */
+#home > .row { width: 100%; max-width: 620px; }
+#home > .row button { flex: 1 1 calc(50% - 10px); height: clamp(52px, 9.5dvh, 86px); padding: 0 8px; font-size: clamp(19px, 5.6vw, 25px); border-radius: 16px; }
+#home > .row #resumeBtn { flex-basis: 100%; }
+@media (orientation: landscape) {
+  #home > .row { max-width: 860px; flex-wrap: nowrap; }
+  #home > .row button, #home > .row #resumeBtn { flex: 1 1 auto; min-width: 0; max-width: 300px; height: clamp(40px, 15dvh, 72px); min-height: 0; font-size: clamp(17px, 5.4dvh, 22px); white-space: nowrap; }
+}
+/* 四個按鈕都在、螢幕又矮：下面三個排同一行 */
+@media (orientation: portrait) and (max-height: 700px) { #home > .row:has(#installBtn:not([hidden])) button:not(#resumeBtn) { flex: 1 1 0; font-size: 16px; padding: 0 2px; white-space: nowrap; } }
