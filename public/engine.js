@@ -20,6 +20,7 @@
   };
   const RANK_SCORE = [3, 2, 1, 0];   // 大老二：第一名到第四名各得幾分
   const mateOf = i => (i + 2) % 4;    // 大老二兩人一隊：對面是隊友
+  const FACES = 5;                    // 有幾個人頭可以選（圖在 faces.js）
   const BOT_NAMES = ['阿福', '小梅', '老陳', '阿珠'];
 
   // 0 ~ n-1 的公平亂數
@@ -66,6 +67,7 @@
     const online = p => !!p && !!p.conn && p.conn.isOpen();
     const anyOnline = () => [...people.values()].some(online);
     const seatOf = p => seats.findIndex(s => s.person === p);
+    const faceOf = i => (seats[i].person ? seats[i].person.face || 0 : 'b' + i);   // 'b0' 到 'b3' 是電腦角色
     const nameOf = i => (seats[i].person ? seats[i].person.name : BOT_NAMES[i]);
     const purse = i => (seats[i].person ? seats[i].person.scores : botScores[i]);
     const baseOf = k => (MODS[k] && MODS[k].STAKE) || 0;
@@ -77,8 +79,8 @@
     const boards = p => Object.keys(MODS).filter(k => played[k]).map(k => ({
       kind: k, played: played[k],
       rows: [
-        ...[...people.values()].filter(x => k in x.scores).map(x => ({ name: x.name, score: x.scores[k], you: x === p, refill: k === 'twentyone' && x.scores.refill || 0 })),
-        ...seats.flatMap((s, i) => (!s.person && k in botScores[i] ? [{ name: BOT_NAMES[i], score: botScores[i][k], bot: true, refill: k === 'twentyone' && botScores[i].refill || 0 }] : [])),
+        ...[...people.values()].filter(x => k in x.scores).map(x => ({ name: x.name, face: x.face || 0, score: x.scores[k], you: x === p, refill: k === 'twentyone' && x.scores.refill || 0 })),
+        ...seats.flatMap((s, i) => (!s.person && k in botScores[i] ? [{ name: BOT_NAMES[i], face: 'b' + i, score: botScores[i][k], bot: true, refill: k === 'twentyone' && botScores[i].refill || 0 }] : [])),
       ],
     }));
     const waiting = () => [...people.values()].filter(p => online(p) && seatOf(p) < 0);
@@ -92,7 +94,7 @@
       return {
         t: 'state', kind, level, team, banker, g: g && phase !== 'lobby' ? MODS[kind].view(g, you) : null, phase, round, you, paused, isHost: p === host, hostSeat: host ? seatOf(host) : -1,
         seats: seats.map((s, i) => ({
-          taken: !!s.person || s.bot, name: s.person || s.bot ? nameOf(i) : '', bot: s.bot, online: s.bot || online(s.person),
+          taken: !!s.person || s.bot, name: s.person || s.bot ? nameOf(i) : '', face: faceOf(i), bot: s.bot, online: s.bot || online(s.person),
           count: s.hand.length, passed: s.passed, score: s.person || s.bot ? scoreOf(i) : 0,
         })),
         hand: you >= 0 ? seats[you].hand : [],
@@ -429,6 +431,7 @@
         p.conn = conn;
         if (old && old !== conn) old.close('replaced');   // 同一支手機開了第二個分頁，舊的停用
         p.name = [...String(m.name || '').trim()].slice(0, 8).join('') || p.name || '玩家';
+        if (Number.isInteger(m.face) && m.face >= 0 && m.face < FACES) p.face = m.face;
         me = p;
         if (phase === 'lobby') fillSeats();
         pickHost();
@@ -532,13 +535,13 @@
     // ===== 存檔：房主的 App 被系統關掉時，可以接著打 =====
     function save() {
       return {
-        people: [...people.values()].map(p => ({ token: p.token, name: p.name, scores: p.scores })),
+        people: [...people.values()].map(p => ({ token: p.token, name: p.name, face: p.face || 0, scores: p.scores })),
         seats: seats.map(s => ({ token: s.person ? s.person.token : null, bot: s.bot, hand: s.hand, passed: s.passed })),
         played, botScores, kind, level, team, banker, gone, g, host: host ? host.token : null, paused, phase, round, turn, turnId, table, shown, mustClub3, finished, result, evN: ev.n,
       };
     }
     function load(d) {
-      for (const p of d.people) people.set(p.token, { token: p.token, name: p.name, scores: p.scores || { bigtwo: p.score || 0 }, conn: null, goneAt: Date.now() });   // 舊版存檔只有大老二的分數
+      for (const p of d.people) people.set(p.token, { token: p.token, name: p.name, face: p.face || 0, scores: p.scores || { bigtwo: p.score || 0 }, conn: null, goneAt: Date.now() });   // 舊版存檔只有大老二的分數
       d.seats.forEach((s, i) => Object.assign(seats[i], { person: people.get(s.token) || null, bot: s.bot, hand: s.hand, passed: s.passed }));
       host = people.get(d.host) || null;
       kind = d.kind || 'bigtwo';

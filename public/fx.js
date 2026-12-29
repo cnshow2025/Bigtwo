@@ -146,10 +146,10 @@ window.Fx = (() => {
 
   return {
     // 慶祝：title 小字、names 贏的人、ms 多久、done 結束後做什麼。點一下可以跳過
-    party({ title, names, ms, done }) {
+    party({ title, names, faces, ms, done }) {
       clear();
       document.getElementById('partyTitle').textContent = title;
-      document.getElementById('partyNames').replaceChildren(...names.map(n => { const b = document.createElement('b'); b.textContent = n; return b; }));
+      document.getElementById('partyNames').replaceChildren(...names.map((n, i) => { const b = document.createElement('b'); if (faces) b.append(Faces.face(faces[i])); b.append(n); return b; }));
       box.hidden = false;
       fit();
       const boom = () => { sparks(rnd(0.12, 0.88) * W, rnd(0.1, 0.4) * H, 34, 330); };

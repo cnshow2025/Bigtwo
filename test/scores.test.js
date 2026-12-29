@@ -71,3 +71,14 @@ test('暫停：計時和電腦都停住、不能出牌、離線重連還在、�
     again.stop();
   }
 });
+
+test('人頭：玩家選的大家都看得到、亂傳的不算、存檔記得；空位是電腦角色', () => {
+  const S = [], game = createGame({ config: { TURN_TIME: 100, BOT_DELAY: 1000 } });
+  const join = (i, face) => { const l = game.attach({ send: m => { if (m.t === 'state') S[i] = m; }, isOpen: () => true, close() {} }); l.message({ t: 'join', token: 'token-000' + i, name: 'P' + i, face }); return l; };
+  join(0, 3); join(1, 99); join(2, '<svg>');
+  assert.deepEqual(S[1].seats.map(s => s.face), [3, 0, 0, 'b3']);
+  join(1, 4);
+  assert.equal(S[0].seats[1].face, 4, '重新進來可以換');
+  const saved = JSON.parse(JSON.stringify(game.save())); game.stop();
+  const again = createGame({ saved }); assert.deepEqual(again.save().people.map(p => p.face), [3, 4, 0]); again.stop();
+});

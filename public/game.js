@@ -197,8 +197,8 @@
       const i = (base() + pos) % 4;
       const s = S.seats[i];
       const b = el('button', 'lseat' + (s.taken ? '' : ' empty') + (i === S.you ? ' mine' : '') + (teamed() ? (pos % 2 ? ' foes' : ' allies') : '') + ` at${pos}`);
-      b.append(el('b', s.taken && [...s.name].length > 4 ? 'long' : '', s.taken ? s.name : '空位'));
-      const info = !s.taken ? (S.you < 0 ? '點這裡坐下' : isMate(i) ? '電腦當隊友' : '電腦補位') : !s.online ? '離線' : [isMate(i) && '隊友', i === S.hostSeat && '房主', i === S.you && '你', `${s.score} 分`].filter(Boolean).join(' · ');
+      b.append(Faces.face(s.face), el('b', s.taken && [...s.name].length > 4 ? 'long' : '', s.taken ? s.name : '空位'));
+      const info = !s.taken ? (S.you < 0 ? '點這裡坐下' : isMate(i) ? '電腦當隊友' : '電腦補位') : !s.online ? '離線' : [isMate(i) && '隊友', i === S.hostSeat && '房主', `${s.score} 分`].filter(Boolean).join(' · ');
       b.append(el('small', '', info));
       b.disabled = false;
       b.onclick = () => { if (!s.taken) sendMsg({ t: 'sit', seat: i }); };
@@ -300,14 +300,16 @@
       const now = kind === 'bluff' ? (passing() ? (passing().seat === i ? '剛出牌' : passing().done[i] ? '放過' : '考慮中') : `${s.score} 分`) : kind === 'twentyone' ? jackNote(i) : kind === 'bingo' ? (passing() ? (passing().done[i] ? '準備好了' : '看盤子中') : S.g.last && S.g.last.seat === i && S.phase === 'playing' ? `喊了 ${S.g.last.n}` : `${s.score} 分`) : kind === 'redten' ? `撿到 ${S.g.pts[i]} 分` : kind === 'sevens' ? `蓋 ${S.g.covered[i]} 張` : out >= 0 ? `第 ${4 - out} 名出局` : kind === 'nines' ? (aim ? '點我指定' : `${s.score} 分`) :
         passing() ? (S.g.passing.done[i] ? '選好了' : '選牌中') : kind === 'hearts' ? `吃 ${S.g.pts[i]} 分` : `${s.bot ? '電腦 · ' : ''}${s.score} 分`;
       who.append(el('small', '', place ? `第 ${place} 名` : s.passed ? 'Pass' : !s.online ? (kind === 'bigtwo' ? '離線，電腦代打' : '離線代打') : now));
-      const kids = [who];
+      const kids = [who], head = el('div', 'head');   // 人頭，剩幾張的小牌疊在旁邊
+      head.append(Faces.face(s.face));
       if (i !== S.you && kind !== 'twentyone') {
         const n = el('div', 'count' + (['bigtwo', 'bluff'].includes(kind) && s.count <= 2 && s.count > 0 ? ' low' : ''), s.count);
         n.setAttribute('aria-label', `剩 ${s.count} 張`);
         n.style.setProperty('--n', s.count);
         if (kind === 'bingo') { n.textContent = `${S.g.lines[i]} 條`; n.setAttribute('aria-label', `連了 ${S.g.lines[i]} 條`); n.classList.toggle('low', S.g.reach[i] || S.g.lines[i] >= G5.GOAL); n.style.setProperty('--n', 4); }
-        kids.unshift(n);
+        head.append(n);
       }
+      kids.unshift(head);
       // 電腦想得很快，不顯示倒數
       if (wait && !s.bot && s.online) kids.push(el('div', 'clock'), el('div', 'fuse'));
       box.replaceChildren(...kids);
@@ -1003,7 +1005,7 @@
     const show = () => showScores(list, '最後排名', note, '確定');
     if (top.length === rows.length) { show(); return; }   // 大家同分，沒有冠軍
     Sfx.cheer(3800);
-    Fx.party({ title: `${KIND[list[0].kind]}總冠軍・${top[0].score} 分`, names: top.map(r => r.name), ms: 3800, done: show });
+    Fx.party({ title: `${KIND[list[0].kind]}總冠軍・${top[0].score} 分`, names: top.map(r => r.name), faces: top.map(r => r.face), ms: 3800, done: show });
   }
 
   // ===== 結算 =====
@@ -1029,7 +1031,9 @@
       else if (teamed()) cards.textContent = x.left ? '剩 ' : `第 ${x.pts} 名`;   // 有一隊都出完就結束，還有牌的人不分名次
       else cards.textContent = `第 ${x.pts} 名${x.left ? '，剩 ' : ''}`;
       for (const c of x.hand) cards.append(el(R.suit(c) === 1 || R.suit(c) === 2 ? 'i' : 'span', '', R.SUITS[R.suit(c)] + '\uFE0E' + R.RANKS[R.rank(c)]), ' ');
-      row.append(el('b', '', x.name + (x.seat === S.you ? '（你）' : isMate(x.seat) ? '（隊友）' : '')), cards, el('div', 'delta', sign(x.delta)), el('div', 'total', `共 ${x.total}`));
+      const nm = el('b', 'nm');
+      nm.append(Faces.face(S.seats[x.seat].face), el('span', '', x.name + (x.seat === S.you ? '（你）' : isMate(x.seat) ? '（隊友）' : '')));
+      row.append(nm, cards, el('div', 'delta', sign(x.delta)), el('div', 'total', `共 ${x.total}`));
       return row;
     }));
     if (kind === 'twentyone' && S.g.dealer.seat < 0) {   // 電腦莊家的牌放在第一行
@@ -1150,7 +1154,7 @@
     get() { try { return JSON.parse(sessionStorage.getItem('bigtwo.in')); } catch { return null; } },
     set(v) { try { if (v) sessionStorage.setItem('bigtwo.in', JSON.stringify(v)); else sessionStorage.removeItem('bigtwo.in'); } catch {} },
   };
-  const joinMsg = () => ({ t: 'join', name: store.get('name') || '', token, v: window.BIGTWO.version });
+  const joinMsg = () => ({ t: 'join', name: store.get('name') || '', face: myFace, token, v: window.BIGTWO.version });
 
   function enter(how, arg) {
     if (net) return;
@@ -1191,6 +1195,22 @@
     if (canFull && !installed && matchMedia('(pointer: coarse)').matches) goFull();
     return true;
   }
+
+  // 自己的人頭：記在手機裡；第一次先隨機給一個，朋友之間比較不會一樣
+  let myFace = store.get('face') === null ? -1 : Number(store.get('face'));
+  if (!(Number.isInteger(myFace) && myFace >= 0 && myFace < Faces.names.length)) { myFace = Math.floor(Math.random() * Faces.names.length); store.set('face', myFace); }
+  function drawFaces() {
+    $('faces').replaceChildren(...Faces.names.map((name, i) => {
+      const b = el('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', name);
+      b.setAttribute('aria-pressed', i === myFace);
+      b.append(Faces.face(i));
+      b.onclick = () => { myFace = i; store.set('face', i); drawFaces(); };
+      return b;
+    }));
+  }
+  drawFaces();
 
   // 首頁有兩層：home 選遊戲，join 輸入名字後開始或加入。null 是都不顯示（進到大廳或牌桌）
   function show(id) { for (const k of ['home', 'join']) if ($(k)) $(k).hidden = k !== id; }
