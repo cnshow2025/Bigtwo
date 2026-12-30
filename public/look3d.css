@@ -82,38 +82,6 @@
 #game #playBtn.grab:enabled { background: linear-gradient(#ff9a86, #e8462e); box-shadow: inset 0 2px 0 #ffd3c9, 0 5px 0 #7f1f12, 0 0 18px #ff6a5599; }
 #game button:where(:not(.card, #board)):active:enabled { transform: translateY(4px); box-shadow: inset 0 2px 5px #0006, 0 1px 0 #132643; }
 
-/* ===== 賓果的背景：不是牌桌，是放射光芒加上幾顆彩球 ===== */
-#game[data-kind=bingo] { background: #3a1748; }
-#game[data-kind=bingo] #room i { display: none; }
-#game[data-kind=bingo] #room::before { content: ""; position: absolute; left: 50%; top: 46%; width: 220vmax; height: 220vmax; margin: -110vmax; background: radial-gradient(circle, #ffb44a66 0, #d1417a40 16%, transparent 40%), repeating-conic-gradient(#5c2570 0 10deg, #481c5a 10deg 20deg); }
-#game[data-kind=bingo] #room::after { --r: clamp(26px, 8vmin, 54px); inset: 0; opacity: .85; background:
-    radial-gradient(circle at calc(24% - var(--r) * 1 * .34) calc(34% - var(--r) * 1 * .38), #ffffffd9 0, #ffffff4d calc(var(--r) * 1 * .2), transparent calc(var(--r) * 1 * .62)),
-    radial-gradient(circle at 24% 34%, #e8604c 0, #e8604c calc(var(--r) * 1 * .45), #7d1c10 calc(var(--r) * 1 * .97), transparent calc(var(--r) * 1)),
-    radial-gradient(circle at calc(77% - var(--r) * 1.15 * .34) calc(30% - var(--r) * 1.15 * .38), #ffffffd9 0, #ffffff4d calc(var(--r) * 1.15 * .2), transparent calc(var(--r) * 1.15 * .62)),
-    radial-gradient(circle at 77% 30%, #3fb0bd 0, #3fb0bd calc(var(--r) * 1.15 * .45), #0e464f calc(var(--r) * 1.15 * .97), transparent calc(var(--r) * 1.15)),
-    radial-gradient(circle at calc(95% - var(--r) * 0.7 * .34) calc(47% - var(--r) * 0.7 * .38), #ffffffd9 0, #ffffff4d calc(var(--r) * 0.7 * .2), transparent calc(var(--r) * 0.7 * .62)),
-    radial-gradient(circle at 95% 47%, #f0b840 0, #f0b840 calc(var(--r) * 0.7 * .45), #7d5005 calc(var(--r) * 0.7 * .97), transparent calc(var(--r) * 0.7)),
-    radial-gradient(circle at calc(4% - var(--r) * 0.8 * .34) calc(52% - var(--r) * 0.8 * .38), #ffffffd9 0, #ffffff4d calc(var(--r) * 0.8 * .2), transparent calc(var(--r) * 0.8 * .62)),
-    radial-gradient(circle at 4% 52%, #7cc47f 0, #7cc47f calc(var(--r) * 0.8 * .45), #22592b calc(var(--r) * 0.8 * .97), transparent calc(var(--r) * 0.8)),
-    radial-gradient(circle at calc(26% - var(--r) * 0.9 * .34) calc(86% - var(--r) * 0.9 * .38), #ffffffd9 0, #ffffff4d calc(var(--r) * 0.9 * .2), transparent calc(var(--r) * 0.9 * .62)),
-    radial-gradient(circle at 26% 86%, #f0b840 0, #f0b840 calc(var(--r) * 0.9 * .45), #7d5005 calc(var(--r) * 0.9 * .97), transparent calc(var(--r) * 0.9)),
-    radial-gradient(circle at calc(74% - var(--r) * 0.75 * .34) calc(78% - var(--r) * 0.75 * .38), #ffffffd9 0, #ffffff4d calc(var(--r) * 0.75 * .2), transparent calc(var(--r) * 0.75 * .62)),
-    radial-gradient(circle at 74% 78%, #e58fb0 0, #e58fb0 calc(var(--r) * 0.75 * .45), #85304f calc(var(--r) * 0.75 * .97), transparent calc(var(--r) * 0.75)),
-    radial-gradient(circle at calc(50% - var(--r) * 1.2 * .34) calc(103% - var(--r) * 1.2 * .38), #ffffffd9 0, #ffffff4d calc(var(--r) * 1.2 * .2), transparent calc(var(--r) * 1.2 * .62)),
-    radial-gradient(circle at 50% 103%, #5b8fe0 0, #5b8fe0 calc(var(--r) * 1.2 * .45), #1a3568 calc(var(--r) * 1.2 * .97), transparent calc(var(--r) * 1.2)); }
-
-/* ===== 賓果盤子：木盤上的方塊，喊到的壓下去蓋金印 ===== */
-#game #played.bingo { background: linear-gradient(#8a5a35, #5b3420); box-shadow: inset 0 2px 0 #c08a5a, 0 6px 0 #331b0d, 0 14px 18px #000a; }
-#game #played .ball { background: linear-gradient(160deg, #fffefa, #ece2ca); color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 3px 0 #a99d80, 0 5px 5px #0007; }
-#game #played.mine .ball:enabled { box-shadow: inset 0 1px 0 #fff, inset 0 0 0 2px #f0b840, 0 3px 0 #a99d80, 0 5px 5px #0007; }
-#game #played .ball.hit { transform: translateY(2px); background: radial-gradient(circle, #d99a28 0 56%, #7a4a26 58%); color: #2a1500; box-shadow: inset 0 3px 5px #0009; }
-#game #played .ball.line { background: linear-gradient(#ffe27a, #f0a81c); color: #5a1a08; box-shadow: inset 0 2px 0 #fff6c8, 0 0 10px #ffd04399; }
-#game #played .ball.last { outline: 3px solid #fff; outline-offset: -1px; }
-#game #played .ball.tip { background: linear-gradient(#c9f2c6, #7cc47f); }
-#game #played .ball.pop { animation: stamp .3s ease-out; } #game #played .ball.flash { animation: flash .7s ease-out; }
-@keyframes stamp { from { transform: scale(1.7) rotate(-14deg); opacity: 0; } 70% { transform: scale(.92); opacity: 1; } }
-@keyframes flash { 30% { transform: scale(1.14); filter: brightness(1.5); } }
-
 /* ===== 贏家慶祝 ===== */
 #party { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: radial-gradient(70% 70% at 50% 45%, #2a1c08e6, #07090ff2 75%); animation: dusk .3s backwards; cursor: pointer; }
 #party::before { content: ""; position: absolute; left: 50%; top: 42%; width: 200vmax; height: 200vmax; margin: -100vmax; background: repeating-conic-gradient(#ffd46a30 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(#000 0, transparent 52%); mask: radial-gradient(#000 0, transparent 52%); animation: rays 26s linear infinite; }
