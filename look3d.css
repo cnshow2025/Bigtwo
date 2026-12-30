@@ -1,0 +1,98 @@
+/* 立體外觀：往後傾斜的牌桌、有厚度的牌和按鈕、翻著飛出來的牌、贏家慶祝 */
+:root { --edge: #cfc4a6; --plate: linear-gradient(#2c4a76, #1b3154); }
+
+/* ===== 牌桌：胡桃木框、藍絨布、上方一盞燈 ===== */
+#game { position: relative; background: radial-gradient(120% 90% at 50% 0, #2a2320 0, #14100f 60%, #0b0908 100%); }
+#game > :not(#room) { z-index: 1; }
+#game #room { position: absolute; inset: 0; overflow: hidden; perspective: 620px; perspective-origin: 50% 12%; pointer-events: none; }
+#game #room i { position: absolute; left: -7%; right: -7%; top: 5px; bottom: -4%; transform: rotateX(34deg); transform-origin: 50% 100%; border-radius: 90px 90px 26px 26px; border: 17px solid #6b4023; border-top-color: #54301a; border-left-color: #744829; border-right-color: #4d2c17; border-bottom-color: #8a5a35;
+  background: radial-gradient(70% 62% at 50% 40%, #3f6da6 0, #28497a 42%, #162b4b 100%); box-shadow: inset 0 0 0 3px #d9a441, inset 0 12px 34px 6px #050c18cc, 0 26px 0 #2d190c; }
+#game #room i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(45deg, #ffffff09 0 2px, transparent 2px 6px); }
+#game #room::after { content: ""; position: absolute; inset: 0; background: radial-gradient(46% 58% at 50% 34%, #ffe6ae2e, transparent 72%); }
+
+/* 座位：斜邊名牌；張數是一疊牌，牌越多越厚 */
+#game .opp, #game .me { background: var(--plate); box-shadow: inset 0 1px 0 #ffffff45, inset 0 -2px 0 #0006, 0 3px 0 #0c1a30, 0 7px 12px #0009; }
+#game .opp.ally { background: linear-gradient(#2b7c87, #174b54); }
+#game .opp.done, #game .me.done { background: linear-gradient(#4f8c55, #2c5531); }
+#game .opp.aim { background: linear-gradient(#4f8c55, #2c5531); }
+#game .passed { opacity: 1; filter: brightness(.55) saturate(.75); }   /* Pass：變暗，不要透明 */
+#game .turn { box-shadow: inset 0 1px 0 #ffffff45, 0 3px 0 #0c1a30, 0 0 18px 2px #f0b84099; }
+#game .count { background: linear-gradient(#fffdf6, #efe6cf); box-shadow: 0 calc(var(--n, 1) * .25px) 0 #a99d80, 0 calc(var(--n, 1) * .25px + 2px) 4px #000a; }
+#game .count.low { background: linear-gradient(#e5533f, #b52618); }
+#game #board { background: #0a1424b3; box-shadow: inset 0 1px 3px #000a; }
+#game #msg { position: relative; text-shadow: 0 1px 3px #000, 0 0 8px #000a; }
+
+/* ===== 牌：有厚度，打過光 ===== */
+#game .card:not(.back, .ghost) { background: linear-gradient(160deg, #fffefa 0, #fbf6e9 45%, #ece2ca 100%); border-color: #cbbf9f; }
+#game .slot .card { box-shadow: -3px 0 5px #0006, 0 1px 0 var(--edge), 0 2px 0 #b8ab8a, 0 3px 0 #9d9070, 0 6px 9px #0009; transition: transform .11s, box-shadow .11s; }
+#game .card.back { box-shadow: 0 1px 0 var(--edge), 0 3px 0 #b8ab8a, 0 6px 0 #8d8062, 0 12px 12px #000a; }
+#game .slot .card[aria-pressed=true]:not(.back) { background: linear-gradient(160deg, #fffbe9, #ffeeb8); transform: translateY(-15px) scale(1.035); box-shadow: -3px 0 6px #0005, 0 1px 0 var(--edge), 0 2px 0 #b8ab8a, 0 3px 0 #9d9070, 0 18px 16px #000b; }
+
+/* 桌上的牌平放在桌面上 */
+#game #center { perspective: 560px; perspective-origin: 50% -30%; }
+#game #played { transform-style: preserve-3d; }
+#game[data-kind=bigtwo] #played { transform: rotateX(30deg) scale(1.06); }
+/* 以最靠近自己的那一邊為準往後倒，不會超出畫面或壓到下面的說明 */
+#game:not([data-kind=bigtwo]) #center { perspective-origin: 50% 60%; }
+#game #played:is(.cross, .table, .rows) { transform: rotateX(18deg); transform-origin: 50% 100%; } #game #played.cross { transform: rotateX(26deg); }
+@media (orientation: landscape) { #game:not([data-kind=bigtwo]) #room i { top: -84px; } }
+#game #played .card:not(.back, .ghost) { transform-style: preserve-3d; box-shadow: 0 1px 0 var(--edge), 0 2px 0 #b8ab8a, 0 4px 0 #8d8062, 0 11px 11px #000a; }
+#game #played .card:nth-child(odd) { transform: var(--lay, ) rotate(-1.2deg); } #game #played .card:nth-child(even) { transform: var(--lay, ) rotate(1.4deg); }
+#game .jcards .card.card { box-shadow: 0 1px 0 var(--edge), 0 2px 0 #b8ab8a, 0 3px 0 #8d8062, 0 4px 5px #0007; }
+/* 旁邊有大字的遊戲：字立著，只有牌躺下去 */
+#game #played:is(.nines, .bluff) { --lay: perspective(420px) rotateX(24deg); }
+#game #played .card.ghost { box-shadow: none; }
+#game :is(.total, .talk, .verdict) b { text-shadow: 0 1px 0 #b9c4d6, 0 2px 0 #8d9bb3, 0 3px 0 #61708a, 0 4px 0 #414e66, 0 8px 10px #000b; }
+#game .total.hot b, #game .verdict.lie b { text-shadow: 0 1px 0 #d8685a, 0 2px 0 #b04a3e, 0 3px 0 #86342b, 0 4px 0 #5e231c, 0 8px 10px #000b; }
+#game .verdict:not(.lie) b { text-shadow: 0 1px 0 #6db574, 0 2px 0 #4f9156, 0 3px 0 #376b3d, 0 8px 10px #000b; }
+/* 排七：接上去的牌像一塊塊牌子 */
+#game .cell:not(.on, .can) { background: #0a142459; box-shadow: inset 0 2px 3px #0006; }
+#game .cell.on { background: linear-gradient(#fffefa, #ece2ca); box-shadow: 0 2px 0 #9d9070, 0 4px 5px #0008; }
+#game .cell.last { box-shadow: 0 0 0 2px var(--gold), 0 4px 6px #000a; }
+/* 飛出來：先看到牌背，翻過來落在桌上 */
+#game #played .card::before { content: ""; position: absolute; inset: -1px; z-index: 3; opacity: 0; border-radius: inherit; border: 2px solid var(--paper); background: #8e2f27 repeating-linear-gradient(45deg, #ffffff2b 0 3px, transparent 3px 8px); pointer-events: none; }
+#game #played.toss .card { animation: fly .27s backwards; animation-delay: calc(var(--i, 0) * 25ms); }
+#game #played.toss .card::before { animation: back .27s backwards; animation-delay: calc(var(--i, 0) * 25ms); }
+#game #played .card.new { animation: flip .27s backwards; } #game #played .card.new:not(.back)::before { animation: back .27s backwards; }
+#played.cross .p0 { --fy: 22dvh; } #played.cross .p1 { --fx: 22vw; --fy: 0px; } #played.cross .p3 { --fx: -22vw; --fy: 0px; }
+@keyframes flip {
+  0% { transform: translate3d(var(--fx, 0), var(--fy, -16dvh), 50px) rotateY(-180deg) rotateZ(20deg); animation-timing-function: linear; }
+  50% { transform: translate3d(calc(var(--fx, 0px) * .4), calc(var(--fy, -16dvh) * .4), 70px) rotateY(-90deg) rotateZ(9deg); animation-timing-function: cubic-bezier(.4, 0, .9, .6); }
+}
+@keyframes fly {
+  0% { transform: translate3d(var(--fx, 0), var(--fy, 60px), 40px) rotateY(-180deg) rotateZ(26deg); animation-timing-function: linear; }
+  50% { transform: translate3d(calc(var(--fx, 0px) * .4), calc(var(--fy, 0px) * .4), 90px) rotateY(-90deg) rotateZ(12deg); animation-timing-function: cubic-bezier(.4, 0, .9, .6); }
+  86% { transform: translate3d(0, 0, 0) rotateY(0) rotateZ(-2deg) scale(1.05); }
+}
+@keyframes back { 0%, 50% { opacity: 1; } 50.1%, 100% { opacity: 0; } }
+@keyframes deal3d { from { transform: translate(calc((6 - var(--i)) * 5vw), -46dvh) rotate(-140deg) scale(.45); opacity: 0; } 30% { opacity: 1; } }
+#game #hand.deal .slot { animation-name: deal3d; animation-duration: .34s; }
+
+/* 鐵支、同花順：整張桌子震一下 */
+#game.slam #room i { animation: quake .5s .24s; } #game.slam #played, #game.slam .opp { animation: jolt .4s .24s; }
+@keyframes quake { 15% { transform: rotateX(34deg) translateY(9px); } 35% { transform: rotateX(34deg) translateY(-6px); } 60% { transform: rotateX(34deg) translateY(3px); } }
+@keyframes jolt { 15% { translate: 0 6px; } 35% { translate: 0 -5px; } 60% { translate: 0 2px; } }
+
+/* ===== 按鈕：按下去會凹 ===== */
+#game button:where(:not(.card, #board)) { border: 0; background: linear-gradient(#3d6299, #274570); box-shadow: inset 0 1px 0 #ffffff59, 0 4px 0 #132643, 0 7px 9px #0008; transition: transform .07s, box-shadow .07s; }
+#game button.primary { background: linear-gradient(#ffd970, #e9a92a); color: #2a1c00; }
+#game #playBtn:enabled { border: 3px solid #fff; }
+#game #playBtn { background: linear-gradient(#ffe27a, #f5b92b); box-shadow: inset 0 2px 0 #fff9d6, 0 5px 0 #a26a08, 0 0 18px #ffd04388; }
+#game #playBtn:disabled { background: linear-gradient(#d9c795, #bda66d); box-shadow: inset 0 1px 0 #fff6, 0 5px 0 #6f5d33; }
+#game #playBtn.grab:enabled { background: linear-gradient(#ff9a86, #e8462e); box-shadow: inset 0 2px 0 #ffd3c9, 0 5px 0 #7f1f12, 0 0 18px #ff6a5599; }
+#game button:where(:not(.card, #board)):active:enabled { transform: translateY(4px); box-shadow: inset 0 2px 5px #0006, 0 1px 0 #132643; }
+
+/* ===== 贏家慶祝 ===== */
+#party { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: radial-gradient(70% 70% at 50% 45%, #2a1c08e6, #07090ff2 75%); animation: dusk .3s backwards; cursor: pointer; }
+#party::before { content: ""; position: absolute; left: 50%; top: 42%; width: 200vmax; height: 200vmax; margin: -100vmax; background: repeating-conic-gradient(#ffd46a30 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(#000 0, transparent 52%); mask: radial-gradient(#000 0, transparent 52%); animation: rays 26s linear infinite; }
+#partyPlate { position: absolute; left: 50%; bottom: max(26px, 11dvh); transform: translateX(-50%); min-width: min(300px, 80vw); max-width: 92vw; padding: 8px 26px 12px; text-align: center; border-radius: 12px; color: #2a1500; background: linear-gradient(#ffe89b, #e2a52c 70%, #c98818); box-shadow: inset 0 2px 0 #fff8d8, 0 7px 0 #7a4b0a, 0 18px 26px #000c; animation: plate .5s .35s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+#partyTitle { font-size: 15px; font-weight: 700; }
+#partyNames { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; }
+#partyNames b { font: 900 clamp(28px, 9dvh, 46px)/1.2 "Songti TC", "Noto Serif TC", "Noto Serif CJK TC", "PMingLiU", serif; }
+#partySkip { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 13px; color: #ffffffa6; }
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 41; pointer-events: none; }
+@keyframes dusk { from { opacity: 0; } }
+@keyframes rays { to { transform: rotate(360deg); } }
+@keyframes plate { from { transform: translate(-50%, 60px) scale(.5); opacity: 0; } }
+@media (orientation: portrait) { #partyPlate { bottom: 26dvh; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
